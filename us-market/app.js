@@ -1086,16 +1086,32 @@ function renderAll(DATA) {
     const mf = DATA.calls.macro_frame;
     const relCls = r => (r === '高' ? 'high' : (r === '低' || r === '无关') ? 'low' : 'mid');
     const ref = mf && mf.snapshot_ref;
+
+    // 市场侧参考读数（2026-11-30，方案 A）：始终显示，与 macro_frame 是否存在无关。
+    // 写「美股如何响应」时先看这四个数；它们只是客观读数，不做方向判定。
+    const ix0 = (DATA.structure || {}).index || {};
+    const bd0 = DATA.breadth || {};
+    const cr0 = (DATA.liquidity || {}).credit || {};
+    const sideParts = [];
+    if (ix0.spread != null) sideParts.push(`等权−市值 <b class="${cls(ix0.spread)}">${sgn(ix0.spread)}${fmt(ix0.spread)}pp</b>`);
+    if (bd0.adv_ratio != null) sideParts.push(`广度 <b>${fmt(bd0.adv_ratio)}%</b>（${bd0.universe_label || '—'}）`);
+    if (ix0.sector_up != null) sideParts.push(`板块 <b>${ix0.sector_up}/${ix0.sector_total || 11}</b>`);
+    if (cr0.hy_oas_chg20 != null) sideParts.push(`HY OAS 20日 <b class="${cls(cr0.hy_oas_chg20)}">${sgn(cr0.hy_oas_chg20)}${fmt(cr0.hy_oas_chg20, 0)}bp</b>`);
+    const sideHtml = sideParts.length ? `
+      <div class="mkt-side">
+        <span class="mkt-k">市场侧参考</span>
+        <span class="mkt-v">${sideParts.join('　·　')}</span>
+        <span class="mkt-n">客观读数，不代做归因</span>
+      </div>` : '';
+
     const mfHtml = mf ? `
       <div class="macro-frame">
-        <div class="mf-row"><span class="mf-k">本周宏观判断</span><span class="mf-v">${mf.judgment || ''}</span></div>
-        <div class="mf-row"><span class="mf-k">今天新增的信息</span><span class="mf-v">${mf.new_info || ''}</span></div>
+        <div class="mf-row"><span class="mf-k">今日数据</span><span class="mf-v">${mf.new_info || ''}</span></div>
         <div class="mf-row"><span class="mf-k">美股如何响应</span><span class="mf-v">${mf.market_response || ''}</span></div>
         ${mf.relevance ? `<div class="mf-row"><span class="mf-k">今日相关性</span><span class="mf-v"><span class="mf-rel ${relCls(mf.relevance)}">${mf.relevance}</span></span></div>` : ''}
-        <div class="mf-row"><span class="mf-k">下个验证点</span><span class="mf-v">${mf.next_check || ''}</span></div>
         ${ref ? `<div class="mf-src">宏观依据引用：${ref.site || '观澜'} ${ref.as_of ? String(ref.as_of).slice(0, 16).replace('T', ' ') : ''}${ref.confidence ? ` · 置信度 ${ref.confidence}` : ''}${ref.url ? ` · <a href="${ref.url}" target="_blank" rel="noopener">原页</a>` : ''}</div>` : ''}
       </div>` : '';
-    $('calls-body').innerHTML = mfHtml +
+    $('calls-body').innerHTML = sideHtml + mfHtml +
       `${DATA.calls.generated_by === 'rules-v1' ? '<div class="mini" style="color:var(--ink3);margin:-6px 0 10px">本日研判为<b>规则模板</b>自动生成（未经模型判读）；数据与阈值可核对，观点性判断请以人工复盘为准。</div>' : ''}` +
       `${nMis ? `<div class="mini" style="color:var(--ink3);margin:-6px 0 10px">数字复核：正文有 ${nMis} 处与快照字段不一致（可能引用历史日期），明细见 calls.audit。</div>` : ''}` +
       `<div class="call-cards">${DATA.calls.cards.map(c => `
@@ -1173,8 +1189,12 @@ async function renderMacroContext() {
     const card = await fetchJson(`${MACRO_CARD_URL}?t=${Date.now()}`);
     if (!card || !card.period) throw new Error('判断卡结构不符');
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const today = new Date().toISOString().slice(0, 10);
-    const sameDay = card.dataAsOf === today;
+    // 2026-11-30 修正：原来用 UTC 当天与 dataAsOf 比较，有两个问题——
+    // ① UTC 不是北京（北京 00:00–08:00 会误判）；② 本页展示的是上一交易日快照，
+    //    与观澜数据日按设计就不相等，结论恒为「非同日」。
+    // 改为判断「观澜判断是否覆盖本页盘面」：dataAsOf >= 快照日期 才算可比。
+    const snapDate = (DATA.date || '').replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+    const covers = !!(snapDate && card.dataAsOf && String(card.dataAsOf) >= snapDate);
     const liq = (card.layers || []).find(l => l.key === 'liquidity');
     const crd = (card.layers || []).find(l => l.key === 'credit');
     const prc = (card.layers || []).find(l => l.key === 'pricing');
@@ -1185,13 +1205,13 @@ async function renderMacroContext() {
       <div class="mc">
         <div class="mc-h">
           <span class="mc-t">宏观背景</span>
-          <span class="mc-src">观澜 ${esc(card.period)}${sameDay ? '（当日）' : '（非当日）'}</span>
+          <span class="mc-src">观澜 ${esc(card.period)}${covers ? '（覆盖本页）' : '（未覆盖）'}</span>
           <a class="mc-link" href="${esc(card.sourceUrl)}" target="_blank" rel="noreferrer">查看依据</a>
         </div>
-        <div class="mc-r"><span class="mc-k">本期判断</span><span class="mc-v">${esc(card.judgements?.[0] || '—')}</span></div>
-        <div class="mc-r"><span class="mc-k">数据状态</span><span class="mc-v">${sameDay
-          ? '宏观读数今日已更新；本卡的判断与下方美股响应同日可比。'
-          : `宏观读数停在 ${esc(card.dataAsOf)}，与今日盘面不同日——下方美股响应不与本卡直接对账。`}</span></div>
+        <div class="mc-r"><span class="mc-k">本期判断</span><span class="mc-v">${esc(card.judgements?.[0] || '—')}${(card.judgements || []).length > 1 ? ` <span style="color:var(--ink3)">（共 ${card.judgements.length} 条，见原页）</span>` : ''}</span></div>
+        <div class="mc-r"><span class="mc-k">数据状态</span><span class="mc-v">${covers
+          ? `宏观读数 ${esc(card.dataAsOf)}，覆盖本页盘面 ${snapDate}——下方美股响应对本卡可比。`
+          : `宏观读数停在 ${esc(card.dataAsOf)}，早于本页盘面 ${snapDate || '—'}——下方美股响应不与本卡对账。`}</span></div>
         <div class="mc-r"><span class="mc-k">三层读数</span><span class="mc-v">流动性 ${esc(fmtLayer(liq))}<br>信用 ${esc(fmtLayer(crd))}<br>定价 ${esc(fmtLayer(prc))}</span></div>
         <div class="mc-r"><span class="mc-k">下个验证点</span><span class="mc-v">${next ? esc(`${next.date}　${next.name}`) : '官方日程暂无'}</span></div>
         <div class="mc-n">${esc(card.validityNote || '')}</div>
