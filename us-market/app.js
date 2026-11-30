@@ -1161,8 +1161,52 @@ function syncNav() {
   $('date-sel').value = state.cur;
 }
 
+/* ─── 宏观背景（观澜判断卡，同域 fetch） ───────────────────────────
+   设计：只显示「已发布的读数」，失败的处置是整块隐藏——
+   宁可不显示，也不显示上一期的判断让人误以为是今天的。 */
+const MACRO_CARD_URL = 'https://evanyfm.github.io/macro-workstation-site/data/judgment-card.json';
+
+async function renderMacroContext() {
+  const el = $('macro-context-block');
+  if (!el) return;
+  try {
+    const card = await fetchJson(`${MACRO_CARD_URL}?t=${Date.now()}`);
+    if (!card || !card.period) throw new Error('判断卡结构不符');
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const today = new Date().toISOString().slice(0, 10);
+    const sameDay = card.dataAsOf === today;
+    const liq = (card.layers || []).find(l => l.key === 'liquidity');
+    const crd = (card.layers || []).find(l => l.key === 'credit');
+    const prc = (card.layers || []).find(l => l.key === 'pricing');
+    const fmtLayer = (l) => l && l.items.length ? l.items.slice(0, 3).map(i => `${i.name} ${i.value}`).join('　') : '—';
+    const next = (card.nextCheck || [])[0];
+
+    el.innerHTML = `
+      <div class="mc">
+        <div class="mc-h">
+          <span class="mc-t">宏观背景</span>
+          <span class="mc-src">观澜 ${esc(card.period)}${sameDay ? '（当日）' : '（非当日）'}</span>
+          <a class="mc-link" href="${esc(card.sourceUrl)}" target="_blank" rel="noreferrer">查看依据</a>
+        </div>
+        <div class="mc-r"><span class="mc-k">本期判断</span><span class="mc-v">${esc(card.judgements?.[0] || '—')}</span></div>
+        <div class="mc-r"><span class="mc-k">数据状态</span><span class="mc-v">${sameDay
+          ? '宏观读数今日已更新；本卡的判断与下方美股响应同日可比。'
+          : `宏观读数停在 ${esc(card.dataAsOf)}，与今日盘面不同日——下方美股响应不与本卡直接对账。`}</span></div>
+        <div class="mc-r"><span class="mc-k">三层读数</span><span class="mc-v">流动性 ${esc(fmtLayer(liq))}<br>信用 ${esc(fmtLayer(crd))}<br>定价 ${esc(fmtLayer(prc))}</span></div>
+        <div class="mc-r"><span class="mc-k">下个验证点</span><span class="mc-v">${next ? esc(`${next.date}　${next.name}`) : '官方日程暂无'}</span></div>
+        <div class="mc-n">${esc(card.validityNote || '')}</div>
+      </div>`;
+  } catch (e) {
+    // 取不到就撤掉整块：不显示比显示旧数据安全
+    el.innerHTML = '';
+    el.dataset.state = 'unavailable';
+  }
+}
+
 async function boot() {
   refreshPalette();
+  /* 宏观背景：独立请求，失败不影响主流程 */
+  renderMacroContext();
   /* 个股估值分位：独立文件、失败不影响主流程 */
   fetchJson('./data/stock-valuation.json')
     .then(d => { STOCK_VAL = d; renderStockVal(); })
