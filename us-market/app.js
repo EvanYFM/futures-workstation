@@ -1164,6 +1164,7 @@ async function loadDate(dateKey) {
     state.cur = dateKey;
     renderAll(state.cache[dateKey]);
     syncNav();
+    renderMacroContext();   // 「是否覆盖本页盘面」随快照日期变化，切日期要重算
     $('db-status').textContent = `${dateKey} · 共 ${state.dates.length} 个交易日`;
   } catch (e) {
     $('db-status').textContent = `加载失败：${e.message}`;
@@ -1182,18 +1183,25 @@ function syncNav() {
    宁可不显示，也不显示上一期的判断让人误以为是今天的。 */
 const MACRO_CARD_URL = 'https://evanyfm.github.io/macro-workstation-site/data/judgment-card.json';
 
+let MACRO_CARD = null;   // 判断卡缓存：切日期只重算文案，不重复请求观澜
+
 async function renderMacroContext() {
   const el = $('macro-context-block');
   if (!el) return;
   try {
-    const card = await fetchJson(`${MACRO_CARD_URL}?t=${Date.now()}`);
+    if (!MACRO_CARD) {
+      MACRO_CARD = await fetchJson(`${MACRO_CARD_URL}?t=${Date.now()}`);
+    }
+    const card = MACRO_CARD;
     if (!card || !card.period) throw new Error('判断卡结构不符');
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    // 2026-11-30 修正：原来用 UTC 当天与 dataAsOf 比较，有两个问题——
-    // ① UTC 不是北京（北京 00:00–08:00 会误判）；② 本页展示的是上一交易日快照，
-    //    与观澜数据日按设计就不相等，结论恒为「非同日」。
-    // 改为判断「观澜判断是否覆盖本页盘面」：dataAsOf >= 快照日期 才算可比。
-    const snapDate = (DATA.date || '').replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+    // 2026-11-30 修正两处：
+    // ① 原来用 UTC 当天与 dataAsOf 比较（北京 00:00–08:00 误判，且本页是上一交易日快照，
+    //    与观澜数据日按设计就不相等，结论恒为「非同日」）。改为判断是否覆盖本页盘面。
+    // ② 原来引用 `DATA.date`——`DATA` 只是 renderAll 的局部参数，不是全局，
+    //    抛 ReferenceError 后被 catch 吞掉，整块静默消失（线上一直没显示）。
+    //    改用 state.cur（loadDate 写入的快照日期），并把调用移到 loadDate 之后。
+    const snapDate = (state.cur || '').replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
     const covers = !!(snapDate && card.dataAsOf && String(card.dataAsOf) >= snapDate);
     const liq = (card.layers || []).find(l => l.key === 'liquidity');
     const crd = (card.layers || []).find(l => l.key === 'credit');
@@ -1217,7 +1225,10 @@ async function renderMacroContext() {
         <div class="mc-n">${esc(card.validityNote || '')}</div>
       </div>`;
   } catch (e) {
-    // 取不到就撤掉整块：不显示比显示旧数据安全
+    // 取不到就撤掉整块：不显示比显示旧数据安全。
+    // 但必须留痕——静默清空会让「变量写错」这类 bug 长期不可见
+    // （2026-11-30：DATA 未定义导致整块消失，线上跑了一整天没人发现）。
+    console.warn('[macro-context]', e);
     el.innerHTML = '';
     el.dataset.state = 'unavailable';
   }
@@ -1225,8 +1236,6 @@ async function renderMacroContext() {
 
 async function boot() {
   refreshPalette();
-  /* 宏观背景：独立请求，失败不影响主流程 */
-  renderMacroContext();
   /* 个股估值分位：独立文件、失败不影响主流程 */
   fetchJson('./data/stock-valuation.json')
     .then(d => { STOCK_VAL = d; renderStockVal(); })
@@ -1238,6 +1247,8 @@ async function boot() {
     $('date-sel').innerHTML = state.dates.map(d => `<option value="${d}">${d}</option>`).join('');
     renderSignalStats(meta.signalStats);
     await loadDate(state.dates[0]);
+    /* 宏观背景：依赖 state.cur 才能判断是否覆盖本页盘面，必须放在 loadDate 之后 */
+    renderMacroContext();
   } catch (e) {
     $('db-status').textContent = `初始化失败：${e.message}`;
   }
