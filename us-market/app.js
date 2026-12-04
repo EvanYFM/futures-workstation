@@ -673,13 +673,38 @@ function renderBreadthValuation(DATA, t) {
   }
   if (E && E.items?.length) {
     const typeName = { fomc: 'FOMC', macro: '数据', auction: '拍卖', earnings: '财报' };
+    // 2026-12-04：固定周窗口（锚点＝最近周六）。每日滚动会让「未来两周催化」变成噪声，
+    // 周六上午刷新一次才是「本周关注清单」。窗口内已过的事件保留但灰显，保留上下文。
+    const snapDate = (state.cur || '').replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+    const iso = dt => dt.toISOString().slice(0, 10);
+    let wStart = null, wEnd = null;
+    if (snapDate) {
+      const base = new Date(snapDate + 'T12:00:00');
+      if (!isNaN(base)) {
+        const back = (base.getDay() + 1) % 7;        // 周六→0, 周日→1, 周一→2 … 周五→6
+        const s = new Date(base); s.setDate(base.getDate() - back);
+        const e = new Date(s.getTime() + 7 * 86400000);
+        wStart = iso(s); wEnd = iso(e);
+      }
+    }
+    const rows = wStart ? E.items.filter(x => x.date >= wStart && x.date < wEnd) : E.items;
+    const lastDay = wEnd ? new Date(new Date(wEnd + 'T12:00:00').getTime() - 86400000).toISOString().slice(5, 10) : null;
+    const wkEl = $('catalyst-week');
+    if (wkEl) {
+      wkEl.innerHTML = wStart
+        ? `本周期 <b>${wStart.slice(5)} → ${lastDay}</b>（每周六上午更新）· 共 ${rows.length} 项`
+        : '';
+    }
     $('event-table').innerHTML =
       '<tr><th>日期</th><th>类型</th><th>事件</th><th>细节</th></tr>' +
-      E.items.map(x => `<tr${x.actual ? ' style="opacity:.7"' : ''}>
+      (rows.length ? rows.map(x => {
+        const past = snapDate && x.date < snapDate;
+        return `<tr${past ? ' style="opacity:.45"' : ''}>
         <td>${x.date.slice(5)}</td>
         <td><span class="evt ${x.type}">${typeName[x.type] || x.type}</span></td>
         <td>${x.label}</td>
-        <td style="text-align:left;color:var(--ink2)">${x.detail}${x.time ? ' · ' + x.time : ''}</td></tr>`).join('');
+        <td style="text-align:left;color:var(--ink2)">${x.detail}${x.time ? ' · ' + x.time : ''}</td></tr>`;
+      }).join('') : '<tr><td colspan="4" style="color:var(--ink3)">本周期暂无日程</td></tr>');
   } else {
     $('event-table').innerHTML = '<tr><td style="color:var(--ink3)">近期无已公布日程</td></tr>';
   }
