@@ -22,6 +22,7 @@ jobs:
           node --check app.js
           node --check journal-sync.js
           python3 check_public_artifacts.py .
+          python3 check_ashare_snapshots.py
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: .
