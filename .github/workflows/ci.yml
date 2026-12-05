@@ -60,3 +60,6 @@ jobs:
 
       - name: 公开产物隐私、历史与聚合一致性
         run: python3 check_public_artifacts.py .
+
+      - name: A 股日期索引与快照一致性
+        run: python3 check_ashare_snapshots.py
