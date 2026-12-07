@@ -47,7 +47,7 @@
         .catch(function () { return null; });
     })();
   </script>
-  <link rel="stylesheet" href="./styles-v2.css?v=20261127-tmratio">
+  <link rel="stylesheet" href="./styles-v2.css?v=20261207-metals">
 </head>
 <body>
   <div id="app" class="app-shell" data-ready="false">
@@ -66,6 +66,7 @@
         <button class="nav-item" data-view="detail">品种详情</button>
         <button class="nav-item" data-view="instruments">品种全景</button>
         <button class="nav-item" data-view="cta">CTA 评分</button>
+        <button class="nav-item" data-view="metals">金属板块</button>
         <button class="nav-item" data-view="decisions">交易日志</button>
         <button class="nav-item" data-view="history">历史回看</button>
         <button class="nav-item" data-view="ashare">A股仪表盘</button>
@@ -222,6 +223,12 @@
       </section>
 
       <!-- 五 历史回看 -->
+      <section id="view-metals" class="view" aria-labelledby="metals-title">
+        <div class="view-head"><div><p class="eyebrow">METALS</p><h2 id="metals-title">金属板块观察</h2></div><p class="view-note" id="metalsNote"></p></div>
+        <div id="metalsCore" class="metals-core"></div>
+        <div id="metalsRatios" class="metals-ratios"></div>
+        <div id="metalsCross" class="table-wrap"></div>
+      </section>
       <section id="view-decisions" class="view" aria-labelledby="decision-title">
         <div class="section-heading top-heading">
           <div><span class="section-index">十三</span><h2 id="decision-title">交易日志</h2></div>
@@ -526,6 +533,6 @@
   <script src="./journal-sync.js?v=20261023-fastboot" defer></script>
   <script src="./focus-technical-data.js?v=20261023-fastboot" defer></script>
   <script src="./focus-technical.js?v=20261023-fastboot" defer></script>
-  <script src="./app.js?v=20261207-fw002" defer></script>
+  <script src="./app.js?v=20261207-metals" defer></script>
 </body>
 </html>
