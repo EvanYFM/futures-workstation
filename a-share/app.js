@@ -45,6 +45,10 @@ let charts = [];
 let styleChart = null;
 addEventListener('resize', () => charts.forEach(c => c.resize()));
 
+/* 2026-12-08排版优化: 长文本①②③序号自动分行(要点独立成段·用户要求"不要都挤在一起") */
+const fmtPara = s => String(s == null ? '' : s)
+  .replace(/([；;。！？])\s*(?=[①②③④⑤⑥⑦⑧⑨⑩⑪⑫])/g, '$1<br><br>');
+
 function renderAll(DATA) {
   LAST = DATA;
   refreshPalette();
@@ -59,21 +63,21 @@ function renderAll(DATA) {
   if (DATA.meta_chips) $('mh-chips').innerHTML = DATA.meta_chips.map(t => `<span class="chip">${t}</span>`).join('');
   document.querySelectorAll('[data-desc]').forEach(el => {
     const k = el.dataset.desc;
-    if (DATA.narrative && DATA.narrative[k] != null) el.innerHTML = DATA.narrative[k];
+    if (DATA.narrative && DATA.narrative[k] != null) el.innerHTML = fmtPara(DATA.narrative[k]);
   });
   if (DATA.north) {
     $('north-amt').innerHTML = `${DATA.north.amt} <span style="font-size:13px;color:var(--ink3)">亿元</span>`;
-    $('north-sub').innerHTML = DATA.north.sub;
+    $('north-sub').innerHTML = fmtPara(DATA.north.sub);
   }
   if (DATA.calls) {
     $('call-cards').innerHTML = DATA.calls.cards.map(c => `
       <div class="call-card"><span class="cc-tag ${c.cls}">${c.tag}</span>
-      <div class="cc-t">${c.t}</div><div class="cc-b">${c.b}</div><div class="cc-e">${c.e}</div></div>`).join('');
+      <div class="cc-t">${c.t}</div><div class="cc-b">${fmtPara(c.b)}</div><div class="cc-e">${c.e}</div></div>`).join('');
     $('call-sig-t').textContent = DATA.calls.sig.t;
-    $('call-sig-b').innerHTML = DATA.calls.sig.b;
+    $('call-sig-b').innerHTML = fmtPara(DATA.calls.sig.b);
     if (DATA.calls.participant_impact) {
       $('call-part-t').textContent = DATA.calls.participant_impact.t;
-      $('call-part-b').innerHTML = DATA.calls.participant_impact.b;
+      $('call-part-b').innerHTML = fmtPara(DATA.calls.participant_impact.b);
       document.getElementById('call-part-t').closest('.sig-box').style.display = '';
     } else {
       document.getElementById('call-part-t').closest('.sig-box').style.display = 'none';
@@ -112,7 +116,7 @@ $('ff-small-in').textContent = fmt(F.small_in); $('ff-small-out').textContent = 
 $('sp-cy').textContent = fmt(DATA.fund_flow.splits['创业板']);
 $('sp-kc').textContent = fmt(DATA.fund_flow.splits['科创板']);
 $('sp-hs').textContent = fmt(DATA.fund_flow.splits['沪深300成份']);
-$('ff-note').innerHTML = DATA.fund_flow.note_stcn + (DATA.narrative && DATA.narrative.indflow ? '；' + DATA.narrative.indflow : '');
+$('ff-note').innerHTML = fmtPara(DATA.fund_flow.note_stcn + (DATA.narrative && DATA.narrative.indflow ? '；' + DATA.narrative.indflow : ''));
 
 /* ── ② 热力网格 ── */
 const grid = $('heat-grid'), tip = $('heat-tip');
@@ -146,19 +150,7 @@ mk('ch-main5d', {
     data:DATA.fund_flow.days.map(d=>({value:d.main, itemStyle:{color:d.main>=0?TH().up:TH().down,opacity:.8}}))}]
 });
 
-/* ── ③ 行业资金双向条形 ── */
-const inds = [...DATA.industries].sort((a,b) => b.flow - a.flow);
-mk('ch-indflow', {
-  grid:{left:70,right:56,top:10,bottom:20},
-  tooltip:{...TIP, formatter: p => `<b>${p.name}</b><br>主力净流入 ${sgn(p.value)}${fmt(p.value)} 亿元<br><span style="opacity:.65">当日涨跌见右侧坐标</span>`},
-  xAxis:{type:'value',...AX},
-  yAxis:{type:'category',data:inds.map(i=>i.name),...AX,axisLabel:{color:TH().ink,fontSize:11.5}},
-  series:[{type:'bar',barWidth:13,
-    data:inds.map(i=>({value:i.flow, itemStyle:{color:i.flow>=0?TH().up:TH().down,opacity:.82},
-      label:{show:Math.abs(i.flow)>20,position:i.flow>=0?'right':'left',color:TH().text,fontSize:10,
-        formatter:()=>`${sgn(i.flow)}${fmt(i.flow,1)}`}}))}],
-  graphic:[{type:'text',right:60,top:4,style:{text:'单位：亿元',fill:TH().sub,fontSize:11}}]
-});
+/* ── ③ 行业资金双向条形 已剔除(2026-12-08): 行业资金流向文字并入①资金主线区 ── */
 
 /* ── ④ 宽基卡+走势 ── */
 $('broad-cards').innerHTML = DATA.broad_styles.map(b => `
@@ -241,7 +233,7 @@ function renderParticipants(P) {
       <div class="p-head"><b>${c.name}</b><span class="p-state ${c.cls}">${c.state}</span></div>
       <div class="p-role">${c.role}</div>
       <div class="p-metrics">${c.metrics.map(m => `<div><span>${m[0]}</span><b>${m[1]}</b></div>`).join('')}</div>
-      <div class="p-note">${c.note}</div>
+      <div class="p-note">${fmtPara(c.note)}</div>
     </div>`).join('');
 
   const t = TH();
@@ -282,14 +274,38 @@ function renderParticipants(P) {
     ]
   });
 
+  /* 2026-12-08归因表折叠改造(用户要求): 当月/进行中行完整展示·历史月份默认缩略100字+展开/收起按钮 */
+  const curYM = (P.as_of || '').replace(/-/g, '').slice(0, 6);
+  const isCur = a => a.period.includes('进行中') || (curYM && a.period.replace(/-/g,'').startsWith(curYM));
+  const foldCell = (html, cur) => {
+    if (cur) return `<td>${html}</td>`;
+    const plain = String(html).replace(/<[^>]+>/g, '');
+    if (plain.length <= 100) return `<td>${html}</td>`;
+    return `<td class="fold-td"><span class="fk-short">${plain.slice(0, 100)}…</span><span class="fk-full" style="display:none">${html}</span><button class="fk-btn" data-open="0">展开全文 ▾</button></td>`;
+  };
   $('attr-table').innerHTML = '<thead><tr><th>时期</th><th>阶段</th><th>主导参与者</th><th>证据</th><th>市场表现</th></tr></thead><tbody>' +
-    P.attribution.map(a => `<tr><td>${a.period}</td><td>${a.title}</td><td class="aw">${a.who}</td><td>${a.evidence}</td><td>${a.move}</td></tr>`).join('') + '</tbody>';
-  $('p-concl-b').innerHTML = P.conclusion; // 2026-10-29修复: conclusion含<b>标签, textContent会显示为字面文本
+    P.attribution.map(a => {
+      const cur = isCur(a);
+      return `<tr class="${cur ? '' : 'fk-row'}"><td>${a.period}</td><td>${a.title}</td><td class="aw">${cur ? a.who : (() => { const p = String(a.who).replace(/<[^>]+>/g,''); return p.length <= 60 ? a.who : p.slice(0,60) + '…'; })()}</td>${foldCell(a.evidence, cur)}${foldCell(a.move, cur)}</tr>`;
+    }).join('') + '</tbody>';
+  $('p-concl-b').innerHTML = fmtPara(P.conclusion); // 2026-10-29修复: conclusion含<b>标签, textContent会显示为字面文本·2026-12-08套分行
 }
+
+/* 归因表展开/收起事件委托(2026-12-08) */
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.fk-btn');
+  if (!btn) return;
+  const td = btn.closest('.fold-td');
+  const open = btn.dataset.open === '1';
+  td.querySelector('.fk-short').style.display = open ? '' : 'none';
+  td.querySelector('.fk-full').style.display = open ? 'none' : '';
+  btn.dataset.open = open ? '0' : '1';
+  btn.textContent = open ? '展开全文 ▾' : '收起 ▴';
+});
 
 /* 信号箱 */
 $('sig-title').textContent = `🔍 风格信号：${DATA.style_regime.regime}`;
-$('sig-body').innerHTML = `${DATA.style_regime.conclusion}<br>方法说明：${DATA.style_regime.report[1].body} 每日收盘后按 30/60 日窗口重排，本次更新至 ${DATA.date_display || DATA.date}。`;
+$('sig-body').innerHTML = fmtPara(`${DATA.style_regime.conclusion}<br>方法说明：${DATA.style_regime.report[1].body} 每日收盘后按 30/60 日窗口重排，本次更新至 ${DATA.date_display || DATA.date}。`);
 
 /* 五风格评价卡 */
 const evalText = s => {
@@ -471,7 +487,7 @@ mk('ch-margin', {
     {name:'合计',type:'line',data:MG.series.map(s=>s.total),lineStyle:{width:2,color:TH().ink},itemStyle:{color:TH().ink},symbolSize:5}
   ]
 });
-$('mg-note').innerHTML = `最新合计约 ${(MG.today_total/1e4).toFixed(2)} 万亿（${MG.note}）；${MG.delta != null ? '较上一完整交易日' + (MG.delta >= 0 ? '增加 ' : '减少 ') + Math.abs(MG.delta).toLocaleString() + ' 亿' : ''}。`; // 2026-10-29修复: margin.note含<b>标签, textContent会显示为字面文本
+$('mg-note').innerHTML = fmtPara(`最新合计约 ${(MG.today_total/1e4).toFixed(2)} 万亿（${MG.note}）；${MG.delta != null ? '较上一完整交易日' + (MG.delta >= 0 ? '增加 ' : '减少 ') + Math.abs(MG.delta).toLocaleString() + ' 亿' : ''}。`); // 2026-10-29修复: margin.note含<b>标签, textContent会显示为字面文本
 
 $('etf-list').innerHTML = DATA.etf_top.map(e =>
   `<div class="row"><span class="nm">${e.name}</span><span class="val ${e.pct>=0?'up':'down'}">${sgn(e.pct)}${fmt(e.pct)}%</span><span class="sub">${e.amt} 亿</span></div>`).join('');
