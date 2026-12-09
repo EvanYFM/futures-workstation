@@ -182,7 +182,7 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 .fk-row td{color:var(--ink3)}
 
 /* 研判 */
-.call-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.call-cards{display:grid;grid-template-columns:1fr;gap:12px}
 @media(max-width:900px){.call-cards{grid-template-columns:1fr}}
 .call-card{border:1px solid var(--line2);border-radius:6px;padding:16px 18px}
 .call-card .cc-tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 9px;margin-bottom:9px;letter-spacing:.5px}
@@ -305,6 +305,11 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
       <div class="chart small" id="ch-turnover"></div>
     </div>
   </div>
+
+  <h3 class="blk" style="margin-top:18px">风格轮动强弱：宽基指数多周期对比 <span class="hint" id="broad-range">起点=100</span></h3>
+  <div class="sec-desc" data-desc="style" style="margin-bottom:10px">当日<b>小盘成长相对占优</b>（中证1000 +0.24% &gt; 上证50 +0.08%，国证成长 +0.23% &gt; 国证价值 +0.15%）；但拉长到 20/60 日，<b>价值与大盘防御明显跑赢</b>——国证价值 20 日仅 −2.23%，显著强于国证成长的 −7.07%。</div>
+  <div class="cards c6" id="broad-cards"></div>
+  <div class="chart mid" id="ch-broad" style="margin-top:8px"></div>
 </section>
 
 <!-- ═══════════ ② 31行业涨跌热力网格 ═══════════ -->
@@ -319,39 +324,27 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
   </div>
   <div class="heat-grid" id="heat-grid"></div>
   <div id="heat-tip"></div>
-</section>
 
-<!-- ═══════════ ③ 近5日行业滚动热力图 ═══════════ -->
-<section>
-  <div class="sec-head"><h2>③ 近5日行业轮动滚动热力图</h2><span class="tag">5-Day Rolling Heatmap · 连续性标记</span></div>
-  <div class="sec-desc" data-desc="roll">申万 31 个一级行业近 5 个交易日<b>逐日涨跌</b>（行按 5 日累计涨跌排序，右侧标签含累计值）。行名后圆点数 = <b>连续净流入/流出周期数</b>（同花顺口径：今日 / 3日 / 5日资金净额同向记 3 点，两周期同向记 2 点）。</div>
-  <div class="chart tall" id="ch-sw5d"></div>
-  <div class="flow-grid" style="margin-top:14px">
+  <h3 class="blk" style="margin-top:18px">行业资金连续性（同花顺口径） <span class="hint">今日/3日/5日资金净额同向记连续 · 与申万口径互补</span></h3>
+  <div class="flow-grid">
     <div class="card">
-      <div class="k"><span>连续净流入行业（同花顺口径 · 亿元）</span></div>
+      <div class="k"><span>连续净流入行业（亿元）</span></div>
       <div id="ths-in" class="mini-table"></div>
     </div>
     <div class="card">
-      <div class="k"><span>连续净流出行业（同花顺口径 · 亿元）</span></div>
+      <div class="k"><span>连续净流出行业（亿元）</span></div>
       <div id="ths-out" class="mini-table"></div>
     </div>
   </div>
-  <div class="mini" style="margin-top:8px;color:var(--ink3)">注：同花顺行业分类（90 个）与申万一级（31 个）口径不同，连续性榜单独立展示；申万口径的逐日主力资金历史因东方财富接口限制暂缺，用涨跌连续性 + 当日净额近似刻画。</div>
+  <div class="mini" style="margin-top:8px;color:var(--ink3)">注：同花顺行业分类（90 个）与申万一级（31 个）口径不同，连续性榜单独立展示；近5日行业热力矩阵已按需求移除（2026-12-09），行业5日涨跌详见②热力网格悬停与快照数据。</div>
 </section>
 
-<!-- ④ 主力资金行业净流入排行板块已剔除(2026-12-08用户要求): 行业资金流向内容并入①大盘资金主线区 -->
-<!-- ═══════════ ④ 风格轮动强弱 ═══════════ -->
-<section>
-  <div class="sec-head"><h2>④ 风格轮动强弱：大盘价值 ↔ 小盘成长</h2><span class="tag">Broad-Base Style Rotation</span></div>
-  <div class="sec-desc" data-desc="style">当日<b>小盘成长相对占优</b>（中证1000 +0.24% &gt; 上证50 +0.08%，国证成长 +0.23% &gt; 国证价值 +0.15%）；但拉长到 20/60 日，<b>价值与大盘防御明显跑赢</b>——国证价值 20 日仅 −2.23%，显著强于国证成长的 −7.07%。</div>
-  <div class="cards c6" id="broad-cards"></div>
-  <h3 class="blk">宽基指数近一年归一化走势 <span class="hint" id="broad-range">起点=100</span></h3>
-  <div class="chart mid" id="ch-broad"></div>
-</section>
+
+<!-- 风格轮动板块已并入①(2026-12-09用户要求): 宽基指数代表大盘与资金主线趋势 -->
 
 <!-- ═══════════ ⑥ 市场参与者分析 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>⑤ 市场参与者结构与动量归因</h2><span class="tag">Participants &amp; Attribution</span></div>
+  <div class="sec-head"><h2>③ 市场参与者结构与动量归因</h2><span class="tag">Participants &amp; Attribution</span></div>
   <div class="sec-desc" data-desc="participants">—</div>
 
   <div class="p-grid" id="p-cards"></div>
@@ -373,7 +366,7 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 
 <!-- ═══════════ ⑦ 中国五风格走势 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>⑥ 中国五风格走势</h2><span class="tag">CITICS Style Index · 金融/稳定/消费/周期/成长</span></div>
+  <div class="sec-head"><h2>④ 中国五风格走势</h2><span class="tag">CITICS Style Index · 金融/稳定/消费/周期/成长</span></div>
   <div class="sec-desc" data-desc="style5">采用<b>中信风格指数实际点位</b>（Tushare ci_daily，CI005917–CI005921，非 ETF 代理）。近 60 日<b>金融最强（+4.43%）、成长最弱（−22.73%）</b>；但近 5 日出现修复迹象——稳定与消费领涨，成长超跌反弹动能在积累。</div>
 
   <div class="cards c5" id="style-cards"></div>
@@ -404,32 +397,11 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
   <div class="spread-grid" id="spreads"></div>
 </section>
 
-<!-- ═══════════ ⑧ 北向资金动向与趋势 ═══════════ -->
-<section>
-  <div class="sec-head"><h2>⑦ 北向资金动向与趋势</h2><span class="tag">Northbound Turnover</span></div>
-  <div class="sec-desc" data-desc="north">2024-08 起北向不再披露逐日净买入，<b>成交规模与占比</b>成为观察外资参与度的核心口径。10月9日北向成交 <b>2967.35 亿元</b>，占两市总成交 <b>15.61%</b>，节后连续两日放量回升；成交倾向集中于<b>AI 硬件算力链（中际旭创、新易盛）与核心资产（宁德时代、药明康德）</b>。</div>
-  <div class="cards c3">
-    <div class="card">
-      <div class="k"><span>当日北向成交额</span></div>
-      <div class="v num" id="north-amt">—</div>
-      <div class="mini" id="north-sub">—</div>
-    </div>
-    <div class="card">
-      <div class="k"><span>沪股通成交前三</span></div>
-      <div class="mini" style="margin-top:8px;font-size:13px;line-height:2" id="nb-sh"></div>
-    </div>
-    <div class="card">
-      <div class="k"><span>深股通成交前三</span></div>
-      <div class="mini" style="margin-top:8px;font-size:13px;line-height:2" id="nb-sz"></div>
-    </div>
-  </div>
-  <h3 class="blk">近5个交易日北向成交规模与占比 <span class="hint">柱=成交额(亿) · 线=占两市成交比</span></h3>
-  <div class="chart mid" id="ch-north"></div>
-</section>
+<!-- 北向板块已移除(2026-12-09用户要求): 北向成交/占比/十大成交精简并入④参与者模块外资卡·narrative.north字段保留 -->
 
 <!-- ═══════════ ⑨ 短线情绪与杠杆资金 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>⑧ 短线情绪与杠杆资金</h2><span class="tag">Limit-Up Pool · Margin Trading · ETF</span></div>
+  <div class="sec-head"><h2>⑤ 短线情绪与杠杆资金</h2><span class="tag">Limit-Up Pool · Margin Trading · ETF</span></div>
   <div class="sec-desc" data-desc="emotion">涨停池为交易所口径（含连板数 / 封板时间 / 炸板统计）；两融余额沪市为 10-09、深市为 10-08（T+1 披露）；ETF 为股票 / 债券型成交榜（剔除货币型）。</div>
 
   <div class="cards c4" id="zt-cards"></div>
@@ -461,7 +433,7 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 
 <!-- ═══════════ ⑪ 行业配置研判 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>⑨ 行业配置研判</h2><span class="tag">3 Calls · 结合五风格多周期表现</span></div>
+  <div class="sec-head"><h2>⑥ 行业配置研判</h2><span class="tag">3 Calls · 结合五风格多周期表现</span></div>
   <div class="sec-desc" data-desc="calls">基于当日资金流向、行业景气信号与五风格多周期表现给出的三条方向性研判。<b>仅供参考，不构成投资建议。</b></div>
   <div class="call-cards" id="call-cards"></div>
 

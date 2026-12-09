@@ -65,10 +65,6 @@ function renderAll(DATA) {
     const k = el.dataset.desc;
     if (DATA.narrative && DATA.narrative[k] != null) el.innerHTML = fmtPara(DATA.narrative[k]);
   });
-  if (DATA.north) {
-    $('north-amt').innerHTML = `${DATA.north.amt} <span style="font-size:13px;color:var(--ink3)">亿元</span>`;
-    $('north-sub').innerHTML = fmtPara(DATA.north.sub);
-  }
   if (DATA.calls) {
     $('call-cards').innerHTML = DATA.calls.cards.map(c => `
       <div class="call-card"><span class="cc-tag ${c.cls}">${c.tag}</span>
@@ -356,28 +352,7 @@ $('spreads').innerHTML = spreads.map(x => `
     <div class="ss">${x.s}</div>
   </div>`).join('');
 
-/* ── ⑥ 北向 ── */
-$('nb-sh').innerHTML = (DATA.northbound.top_sh || []).length
-  ? DATA.northbound.top_sh.map((x,i)=>`${i+1}. <b>${x[0]}</b> <span class="num" style="color:var(--ink2)">${fmt(x[1])} 亿</span>`).join('<br>')
-  : '<span style="color:var(--ink3)">当日成交前三盘后未披露</span>';
-$('nb-sz').innerHTML = (DATA.northbound.top_sz || []).length
-  ? DATA.northbound.top_sz.map((x,i)=>`${i+1}. <b>${x[0]}</b> <span class="num" style="color:var(--ink2)">${fmt(x[1])} 亿</span>`).join('<br>')
-  : '<span style="color:var(--ink3)">当日成交前三盘后未披露</span>';
-const NB = DATA.northbound;
-mk('ch-north', {
-  grid:{left:52,right:52,top:26,bottom:26},
-  tooltip:{...TIP, trigger:'axis', formatter: ps => `${ps[0].name}<br>` + ps.map(p=>`${p.marker}${p.seriesName} <b>${p.seriesName==='占比'?fmt(p.value)+'%':fmt(p.value)+' 亿'}</b>`).join('<br>')},
-  legend:{top:0,textStyle:{color:TH().text,fontSize:11},itemWidth:16,itemHeight:2},
-  xAxis:{type:'category',data:NB.days.map(d=>d.date),...AX},
-  yAxis:[{type:'value',name:'亿元',nameTextStyle:{color:TH().sub},...AX},
-         {type:'value',name:'占比%',nameTextStyle:{color:TH().sub},...AX,splitLine:{show:false},min:12,max:18}],
-  series:[
-    {name:'北向成交额',type:'bar',barWidth:30,data:NB.days.map(d=>d.amt),
-     itemStyle:{color:TH().gold,opacity:.75}},
-    {name:'占比',type:'line',yAxisIndex:1,data:NB.days.map(d=>d.ratio),
-     lineStyle:{width:2,color:TH().accent},itemStyle:{color:TH().accent},symbolSize:6}
-  ]
-});
+/* ── 北向板块已移除(2026-12-09): 数据保留于narrative.north/northbound字段·渲染并入参与者外资卡 ── */
 
 /* ═══════════ v2 新增模块渲染 ═══════════ */
 
@@ -408,43 +383,7 @@ mk('ch-turnover', {
   ]
 });
 
-/* ── ③ 近5日行业滚动热力图 ── */
-const H5 = DATA.sw_heat_5d;
-const streakMap = {};
-DATA.ths_cont.forEach(c => { streakMap[c.name] = c; });
-// 申万行业名 → 同花顺近似行业的连续性点(映射表: 手工核心映射 + 其余用涨跌连续性)
-const SW2THS = {'农林牧渔':'种植业与林业','煤炭':'煤炭开采','石油石化':'石油开采','有色金属':'工业金属','电力设备':'电池','机械设备':'工程机械','国防军工':'航天装备','汽车':'汽车整车','家用电器':'白色家电','食品饮料':'饮料制造','纺织服饰':'服装家纺','轻工制造':'家居用品','医药生物':'化学制药','公用事业':'电力','交通运输':'航运港口','房地产':'房地产开发','商贸零售':'一般零售','社会服务':'旅游零售','计算机':'软件开发','传媒':'影视院线','通信':'通信服务','银行':'国有大型银行','非银金融':'证券','电子':'半导体','建筑材料':'水泥','建筑装饰':'基础建设','基础化工':'化学制品','钢铁':'普钢','环保':'环保','美容护理':'化妆品','综合':'综合'};
-const hmData = [];
-H5.rows.forEach((row, yi) => {
-  row.days.forEach((v, xi) => hmData.push([xi, yi, v]));
-});
-mk('ch-sw5d', {
-  grid:{left:150,right:90,top:8,bottom:44},
-  tooltip:{...TIP, formatter: p => {
-    const row = H5.rows[p.data[1]];
-    const st = streakMap[SW2THS[row.name]];
-    let s = `${row.name} · ${H5.dates[p.data[0]]}<br>当日涨跌 <b>${sgn(p.data[2])}${fmt(p.data[2])}%</b>`;
-    s += `<br>5日累计 <b>${sgn(row.d5)}${fmt(row.d5)}%</b> · 今日主力 ${row.flow >= 0 ? '+' : ''}${row.flow} 亿`;
-    if (st) s += `<br>THS资金连续性: 今日${st.d1>0?'+':''}${st.d1} / 3日${st.d3>0?'+':''}${st.d3} / 5日${st.d5>0?'+':''}${st.d5} 亿`;
-    return s;
-  }},
-  xAxis:{type:'category',data:H5.dates,...AX,position:'top',axisLabel:{color:TH().text,fontSize:11.5}},
-  yAxis:{type:'category',data:H5.rows.map(r => {
-    const st = streakMap[SW2THS[r.name]];
-    const dots = st && st.streak !== 0 ? ` ${st.streak > 0 ? '●'.repeat(Math.abs(st.streak)) : '○'.repeat(Math.abs(st.streak))}` : '';
-    return r.name + dots;
-  }),axisLine:{show:false},axisTick:{show:false},
-    axisLabel:{color:TH().ink,fontSize:11.5,margin:8,
-      formatter: v => v, rich:{}}},
-  visualMap:{min:-3,max:3,calculable:false,orient:'vertical',right:0,top:'center',itemHeight:90,
-    inRange:{color:[TH().down,TH().hm[0],TH().hm[1],TH().hm[2],TH().up]},
-    textStyle:{color:TH().sub,fontSize:10}},
-  series:[{type:'heatmap',data:hmData,label:{show:true,fontSize:10,color:TH().ink,
-    formatter: p => (p.data[2] > 0 ? '+' : '') + p.data[2].toFixed(1)},
-    itemStyle:{borderColor:TH().bubble,borderWidth:1.5},emphasis:{itemStyle:{shadowBlur:4,shadowColor:'rgba(0,0,0,.2)'}}}]
-});
-// 右侧 5日累计 标签(rich text 不支持 per-item 颜色,改为图表标题下加说明 + tooltip)
-// 连续性圆点已在 y 轴标签: ●=连续净流入, ○=连续净流出
+/* ── 近5日热力矩阵已移除(2026-12-09用户要求): sw_heat_5d数据字段保留·连续净流入/流出卡保留 ── */
 
 const rowHTML = c => `<div class="row"><span class="nm">${c.name}</span><span class="dots ${c.streak>0?'up':'down'}">${c.streak>0?'●'.repeat(c.streak):'○'.repeat(-c.streak)}</span><span class="val ${c.d1>=0?'up':'down'}">${sgn(c.d1)}${fmt(c.d1,1)}</span><span class="sub">3日 ${sgn(c.d3)}${fmt(c.d3,1)} · 5日 ${sgn(c.d5)}${fmt(c.d5,1)}</span></div>`;
 $('ths-in').innerHTML = DATA.ths_cont.filter(c => c.streak >= 2).sort((a,b)=>b.d3-a.d3).slice(0,8).map(rowHTML).join('');
