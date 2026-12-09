@@ -83,7 +83,7 @@ function heatColor(p) {
 }
 
 /* ══════════ ④ 美元流动性与风险偏好 ══════════ */
-function renderLiquidity(L, t, structure) {
+function renderLiquidity(L, t, structure, etfRatios) {
   const hideIds = ['fund-cards', 'ch-netliq', 'netliq-note', 'risk-cards', 'xasset-cards', 'ch-styles', 'credit-cards'];
   const secH3 = document.getElementById('liq-desc').closest('section').querySelectorAll('h3.blk');
   if (!L) {
@@ -189,6 +189,26 @@ function renderLiquidity(L, t, structure) {
         ` · 数据 ${ti.date}，窗口 ${ti.window || ''}。走阔=低质量内部恶化，需与 HY 整体水平一起看：` +
         `整体温和而分层走阔，说明压力集中在尾部。`;
     }
+  }
+
+  /* AI 融资链（2026-12-09）：四个读数并列，③/④ 只做二元标注 */
+  const af = L.ai_funding;
+  if (af && $('ai-funding')) {
+    const st = af.stage || {};
+    const badge = st.d
+      ? (st.c ? '④ 已启动 · ③ 已到' : '④ 已启动 · ③ 未到')
+      : (st.c ? '③ 已到 · ④ 未启动' : '③ 未到 · ④ 未启动');
+    const rows = (etfRatios && etfRatios.rows) || [];
+    const lqd = rows.find(x => x.key === 'lqd_ief');
+    const lqdTxt = (lqd && lqd.d20 != null)
+      ? `LQD/IEF 20日 <b class="${cls(lqd.d20)}">${fmt(lqd.d20, 2)}%</b>`
+      : 'LQD/IEF —';
+    $('ai-funding').innerHTML = `
+      <div class="af">
+        <div class="af-h"><span class="af-t">AI 融资链</span><span class="af-b">${badge}</span></div>
+        <div class="af-v">CP 利差 <b class="${cls(af.cp_spread_bp)}">${sgn(af.cp_spread_bp)}${fmt(af.cp_spread_bp, 0)}bp</b>（20日 ${sgn(af.cp_spread_d20)}${fmt(af.cp_spread_d20, 0)}bp）· ${lqdTxt} · BKLN 距 MA200 <b class="${cls(af.bkln_vs_ma200)}">${sgn(af.bkln_vs_ma200)}${fmt(af.bkln_vs_ma200, 2)}%</b> · CRWV 60日 <b class="${cls(af.crwv_d60)}">${fmt(af.crwv_d60, 1)}%</b></div>
+        <div class="af-n">判据：${af.rule}${af.note ? ' · ' + af.note : ''}</div>
+      </div>`;
   }
 
   const ratios = L.ratios || [];
@@ -968,7 +988,7 @@ function renderAll(DATA) {
       <td class="num ${cls(c.rs20)}">${sgn(c.rs20)}${fmt(c.rs20)}</td></tr>`).join('');
 
   /* ④ 美元流动性与风险偏好 */
-  renderLiquidity(DATA.liquidity, t, DATA.structure);
+  renderLiquidity(DATA.liquidity, t, DATA.structure, DATA.etf_ratios);
   /* ⑤ 结构判别与观察池 */
   renderStructure(DATA.structure, t);
   /* ⑥ 真实广度 · ETF 比值 · 估值 · 事件 */
