@@ -1400,7 +1400,7 @@ const CTA_FACTOR_LABELS = {trend: "量价趋势", seat: "席位存量", position
 
 /* ===================== 品种历史操作回看 ===================== */
 
-const HISTORY_SOURCE_LABELS = {"交易日志Excel": "Excel 日志", "月度复盘md": "月度复盘", "工作台决策": "工作台"};
+const HISTORY_SOURCE_LABELS = {"交易日志Excel": "Excel 日志", "月度复盘md": "月度复盘", "工作台决策": "工作台", "复盘MD导入": "复盘 MD"};
 const HISTORY_EVENT_LABELS = {open: "开仓", add: "加仓", reduce: "减仓", close: "平仓", other: "操作"};
 
 function historySourceBadge(source) {
@@ -2050,6 +2050,7 @@ function bindEvents() {
   });
   $("#exportUserJournalBtn")?.addEventListener("click", exportUserJournal);
   $("#cloudSyncBtn")?.addEventListener("click", cloudSyncAction);
+  initReviewImport();
   renderCloudSyncStatus();
   window.addEventListener("fr:set-date", (event) => setDate(event.detail));
   $("#symbolFilter").addEventListener("change", (event) => { state.symbol = event.target.value; renderInstrumentTable(); });
@@ -2395,4 +2396,187 @@ function renderCloudSyncStatus() {
   if (st && st.unsynced > 0) status.textContent = `● 私有数据仓已连接 · ${st.unsynced} 条待同步（点右侧按钮重试）`;
   else if (st && st.lastPushAt) status.textContent = `● 已同步 ${st.lastPushAt}`;
   else status.textContent = "● 已连接私有数据仓";
+}
+
+/* ===================== 复盘 Markdown 导入 =====================
+   文本 → ReviewImport.parse → 每块一条 observation → HistoryStore.putObservation
+   （IndexedDB 落库 + 有 Token 时自动推私有仓，按 id/updated 合并）。
+   id 由「日期 + 合约代码」决定：同一份 MD 重复导入是更新同一条记录，
+   不会堆出重复卡；解析预览里会把已存在的记录标成「覆盖」。 */
+function reviewImportId(record) {
+  return "md-" + (record.date || "nodate") + "-" + (record.symbol || "nosymbol");
+}
+
+function buildImportedObservation(record) {
+  const now = new Date().toISOString();
+  const coerced = ReviewImport.coerce(record);
+  const f = coerced.fields;
+  const known = record.known || {};
+  const status = f.tradeStatus;
+  const item = {
+    id: reviewImportId(record),
+    source: "复盘MD导入", kind: "observation",
+    date: record.date || "",
+    variety: record.variety || known.variety || "",
+    symbol: record.symbol || "",
+    contract: f.contract || null,
+    strike: f.strike == null ? null : f.strike,
+    instrumentType: f.instrumentType || null,
+    optionType: f.optionType || null,
+    moneyness: f.moneyness || null,
+    direction: f.direction || null,
+    strategySource: f.strategySource || "自己",
+    strategyTag: f.strategyTag === undefined ? null : f.strategyTag,
+    executed: status !== "no_trade",
+    tradeStatus: status,
+    positionPct: f.positionPct || "",
+    myPnl: f.myPnl == null ? null : f.myPnl,
+    pnlRatio: null, strategyPnlText: "",
+    noTradeReason: f.noTradeReason || "",
+    stopLossTakeProfit: f.stopLossTakeProfit || "",
+    trigger: f.trigger || "",
+    ratings: {}, attribution: f.attribution || null, review: "",
+    mainContradiction: f.mainContradiction || "",
+    closeNote: f.closeNote || "",
+    reviewNote: f.reviewNote || "",
+    selfInquiry: f.selfInquiry || "",
+    status: status === "closed" ? "published" : "draft",
+    createdAt: now, editedAt: now,
+    amountSignal: known.amountSignal, handsSignal: known.handsSignal,
+    close: known.close == null ? null : known.close,
+    changePct: known.changePct == null ? null : known.changePct,
+    brokerRanking: known.brokerRanking
+  };
+  /* 止损三线 / 持仓笔记 / 结果与计划执行 */
+  ["stopPrice", "stopPremiumPct", "stopTime", "holdNotes", "resultGapNote", "accountPct", "ivRank"].forEach((key) => {
+    if (f[key] != null) item[key] = f[key];
+  });
+  if (f.holdExecStatus) item.holdExecStatus = f.holdExecStatus;
+  if (f.resultVsExpect) item.resultVsExpect = f.resultVsExpect;
+  if (f.planCompliance) item.planCompliance = f.planCompliance;
+  /* 期权自动字段：DTE 与总成本（与编辑器同一公式） */
+  if (f.expiryDate) {
+    item.expiryDate = f.expiryDate;
+    item.dte = reviewCalcDte(f.expiryDate, item.date);
+  }
+  if (f.lots != null) item.lots = f.lots;
+  if (f.premiumPerLot != null) item.premiumPerLot = f.premiumPerLot;
+  item.totalCost = (f.lots != null && f.premiumPerLot != null) ? Math.round(f.lots * f.premiumPerLot) : null;
+  /* 区间位置（缺当前价时退回当日收盘） */
+  if (f.rangeLower != null || f.rangeUpper != null || f.rangeCurrent != null) {
+    const lo = f.rangeLower, up = f.rangeUpper;
+    const cur = f.rangeCurrent != null ? f.rangeCurrent : item.close;
+    item.rangeLower = lo;
+    item.rangeUpper = up;
+    item.rangeCurrent = cur;
+    if (lo != null && up != null && cur != null && up > lo) {
+      item.rangePosPct = Math.round(((cur - lo) / (up - lo)) * 1000) / 10;
+      const edge = typeof strategyRuleValue === "function" ? strategyRuleValue(item.strategyTag, "edgePct") : null;
+      const threshold = edge != null ? edge : 10;
+      item.nearEdge = item.rangePosPct <= threshold || item.rangePosPct >= 100 - threshold;
+    }
+  }
+  return {item: item, warnings: coerced.warnings.concat(record.warnings || [])};
+}
+
+function initReviewImport() {
+  const panel = document.getElementById("reviewImportPanel");
+  const openBtn = document.getElementById("reviewImportBtn");
+  if (!panel || !openBtn || typeof ReviewImport === "undefined") return;
+  const ta = document.getElementById("reviewImportText");
+  const resultBox = document.getElementById("reviewImportResult");
+  const commitBtn = document.getElementById("reviewImportCommit");
+  let pending = null;
+
+  function say(html, cls) {
+    resultBox.className = "review-import-result" + (cls ? " " + cls : "");
+    resultBox.innerHTML = html;
+  }
+
+  function renderPreview(list, errors) {
+    if (errors.length) {
+      say('<p class="review-import-error">无法导入：</p><ul class="review-import-list">' +
+        errors.map((e) => "<li>" + escapeHtml(e) + "</li>").join("") + "</ul>", "is-error");
+      return;
+    }
+    const rows = list.map((entry) => {
+      const it = entry.item;
+      const dup = journalObservations().some((o) => o.id === it.id);
+      const warns = entry.warnings;
+      const pnl = it.myPnl == null ? "—"
+        : '<span class="' + (it.myPnl >= 0 ? "bull-text" : "bear-text") + '">' + formatSigned(it.myPnl, 0) + " 元</span>";
+      return "<tr><td>" + escapeHtml(it.date || "缺日期") + "</td>" +
+        "<td>" + escapeHtml((it.variety ? it.variety + " " : "") + (it.symbol || "未匹配")) + "</td>" +
+        "<td>" + escapeHtml(decisionStatusLabel(it.tradeStatus)) + "</td>" +
+        "<td>" + pnl + "</td>" +
+        "<td>" + (dup ? '<em class="review-import-dup">覆盖已有</em>' : "新增") +
+        (warns.length ? '<span class="review-import-warn" title="' + escapeHtml(warns.join("；")) + '">⚠ ' + warns.length + "</span>" : "") +
+        "</td></tr>";
+    }).join("");
+    say('<table class="review-import-table"><thead><tr><th>日期</th><th>品种</th><th>状态</th><th>盈亏</th><th>结果</th></tr></thead><tbody>' +
+      rows + "</tbody></table>" +
+      '<p class="review-import-note">共 ' + list.length + " 条。确认后写入本地并同步私有数据仓；同日期 + 同品种会覆盖此前导入的那条（包括你在页面上做过的修改）。</p>", "");
+  }
+
+  openBtn.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) ta.focus();
+  });
+  document.getElementById("reviewImportClose").addEventListener("click", () => { panel.hidden = true; });
+  document.getElementById("reviewImportTemplate").addEventListener("click", () => {
+    const tpl = ReviewImport.template();
+    ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n\n" + tpl : tpl;
+    say("模板已插入。结构：每段以「## 日期 · 合约代码」开头，字段写成「- 标签：值」。");
+  });
+  document.getElementById("reviewImportFile").addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      ta.value = String(reader.result || "");
+      pending = null;
+      commitBtn.disabled = true;
+      say("已载入 " + escapeHtml(file.name) + "（" + ta.value.length + " 字），点「解析预览」。");
+    };
+    reader.onerror = () => say("读取文件失败，可直接把 Markdown 粘贴到上面。", "is-error");
+    reader.readAsText(file, "utf-8");
+  });
+  document.getElementById("reviewImportPreview").addEventListener("click", () => {
+    const out = ReviewImport.parse(ta.value, {instruments: currentSnapshot().instruments || []});
+    if (out.errors.length || !out.records.length) {
+      pending = null;
+      commitBtn.disabled = true;
+      renderPreview([], out.errors.length ? out.errors : ["没有识别到复盘块"]);
+      return;
+    }
+    pending = out.records.map((record) => buildImportedObservation(record));
+    commitBtn.disabled = false;
+    renderPreview(pending, []);
+  });
+  commitBtn.addEventListener("click", () => {
+    if (!pending || !pending.length) {
+      say("先点「解析预览」，确认清单后再导入。", "is-error");
+      return;
+    }
+    const list = pending.slice();
+    pending = null;
+    commitBtn.disabled = true;
+    const names = list.map((entry) => entry.item.symbol || entry.item.variety || "未命名").join("、");
+    list.forEach((entry) => HistoryStore.putObservation(entry.item));
+    renderDecisionView();
+    renderHistoryView();
+    renderCloudSyncStatus();
+    /* 逐条写入已各推一次；这里再合并推一次，把跨设备已存在的记录并回本地视图 */
+    const finish = (cloudText) => {
+      renderCloudSyncStatus();
+      say("已导入 " + list.length + " 条：" + escapeHtml(names) + "。" + escapeHtml(cloudText) + "。", "is-done");
+      ta.value = "";
+    };
+    if (typeof HistoryStore.pushToCloud !== "function") { finish("仅存在本地"); return; }
+    HistoryStore.pushToCloud().then((res) => {
+      finish(res && res.local ? "仅存在本地（未配置云端 Token）" : "已同步私有数据仓");
+    }).catch((error) => {
+      finish("本地已保存，云端同步失败：" + String(error.message || error));
+    });
+  });
 }

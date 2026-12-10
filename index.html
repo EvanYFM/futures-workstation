@@ -238,7 +238,23 @@
           <select id="decisionSectorFilter" aria-label="按板块筛选决策品种"><option value="all">全部板块</option></select>
           <select id="decisionSymbolFilter" aria-label="筛选决策品种"><option value="all">全部品种</option></select>
           <label class="search-field"><span class="sr-only">搜索决策品种</span><input id="decisionSearchInput" type="search" placeholder="搜索品种或代码"></label>
+          <button id="reviewImportBtn" class="history-export-btn" type="button" title="把 Markdown 复盘批量导入为复盘卡，并同步私有数据仓">📥 导入复盘 MD</button>
         </div>
+        <section id="reviewImportPanel" class="review-import" hidden>
+          <div class="review-import-head">
+            <h3>导入复盘 Markdown</h3>
+            <p>每段一条复盘，以「## 日期 · 合约代码」开头，字段写成「- 标签：值」。解析不出的字段留空，导入后可在卡片里用「品种匹配 / 日期匹配」补齐；同一张卡重复导入会覆盖。</p>
+          </div>
+          <div class="review-import-toolbar">
+            <label class="review-import-file">选择 .md 文件<input id="reviewImportFile" type="file" accept=".md,.markdown,.txt"></label>
+            <button id="reviewImportTemplate" class="history-export-btn" type="button" title="把标准结构写进下面的文本框">插入模板</button>
+            <button id="reviewImportPreview" class="history-export-btn" type="button" title="只解析不写入，先看清单">解析预览</button>
+            <button id="reviewImportCommit" class="history-export-btn" type="button" disabled title="写入本地并同步私有数据仓">确认导入</button>
+            <button id="reviewImportClose" class="history-export-btn" type="button">关闭</button>
+          </div>
+          <textarea id="reviewImportText" class="review-import-text" rows="10" spellcheck="false" placeholder="## 2026-12-09 · AU2602&#10;- 状态：已平仓&#10;- 方向：空&#10;- 盈亏：-3200"></textarea>
+          <div id="reviewImportResult" class="review-import-result" aria-live="polite"></div>
+        </section>
         <div id="decisionSignals" class="decision-signals"></div>
         <div class="decision-layout">
           <section class="decision-list-shell"><h3>进行中的复盘</h3><div id="decisionList"></div></section>
@@ -533,6 +549,7 @@
   <script src="./journal-sync.js?v=20261023-fastboot" defer></script>
   <script src="./focus-technical-data.js?v=20261023-fastboot" defer></script>
   <script src="./focus-technical.js?v=20261023-fastboot" defer></script>
+  <script src="./review-import.js?v=20261210-import" defer></script>
   <script src="./app.js?v=20261207-metals" defer></script>
 </body>
 </html>
