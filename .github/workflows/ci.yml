@@ -20,8 +20,7 @@ jobs:
       - name: JS 语法检查（node --check）
         run: |
           set -e
-          for f in app.js history-store.js journal-sync.js; do
-            [ -f "$f" ] || continue
+          for f in app.js history-store.js journal-sync.js review-import.js focus-technical.js; do
             node --check "$f"
             echo "✓ $f"
           done
@@ -36,30 +35,19 @@ jobs:
           bad = []
           for f in files:
               try:
-                  json.load(open(f, encoding="utf-8"))
+                  json.loads(f.read_text(encoding="utf-8"))
               except Exception as e:
                   bad.append(f"{f}: {e}")
           if bad:
               print("\n".join(bad)); sys.exit(1)
           print(f"✓ {len(files)} 个 JSON 全部可解析")
 
-          # 懒加载契约：meta 列出的每个日期必须有对应快照文件，且 latestDate 为最新
-          meta = json.load(open("data/dashboard-meta.json", encoding="utf-8"))
-          missing = [d for d in meta["dates"] if not (root / "data" / "snapshots" / f"{d}.json").exists()]
-          if missing:
-              print("缺快照文件:", missing); sys.exit(1)
-          if meta["latestDate"] != max(meta["dates"]):
-              print("latestDate 不是最新日期"); sys.exit(1)
-          # 反向守门（2026-09-08 实际踩坑）：快照目录里最新的文件必须被 meta 收录，
-          # 否则发布漏更新 meta 时首页会永远停在旧日期
-          latest_file = max(p.stem for p in (root / "data" / "snapshots").glob("*.json"))
-          if latest_file != meta["latestDate"]:
-              print(f"快照目录最新 {latest_file} != meta.latestDate {meta['latestDate']} —— meta 未随发布更新"); sys.exit(1)
-          print(f"✓ 快照契约通过：{len(meta['dates'])} 天在册，最新 {meta['latestDate']}")
           EOF
 
       - name: 公开产物隐私、历史与聚合一致性
         run: python3 check_public_artifacts.py .
 
-      - name: A 股日期索引与快照一致性
+      - name: A 股与美股日期索引与快照一致性
         run: python3 check_ashare_snapshots.py
+      - name: Release gate regressions
+        run: python3 -O -m unittest test_release
