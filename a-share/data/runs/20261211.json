@@ -1,0 +1,55 @@
+{
+ "date": "20261211",
+ "runId": "20261211-1905-0000",
+ "tz": "Asia/Shanghai",
+ "retrospective": true,
+ "retrospectiveNote": "回补记录：本日原由第三方执行环境产出，2026-12-14 依据 git 提交与 Actions 运行记录回溯重建，阶段耗时为近似值；用于回应 W51 巡检「A股各阶段耗时不可核实」。",
+ "startedAt": "2026-12-11T19:05:00+08:00",
+ "finishedAt": "2026-12-13T09:10:00+08:00",
+ "sla": {
+  "start": "19:00",
+  "target": "20:30",
+  "limit": "21:30",
+  "deliveredAt": "2026-12-11T19:29:00+08:00",
+  "met": true,
+  "completeness": "partial",
+  "note": "初版 19:29 上线（在 20:30 目标内），但模块不完整：缺 ext_benchmarks（三站分位/期指基差/ETF官方）、汪汪队实测、北向成交额，概念矩阵/THS连续性/五风格为 12-10 继承值并标注「本期未更新」。完整版于 2026-12-13 09:10 补发，中间态持续约 37 小时 41 分。"
+ },
+ "stages": [
+  {"name": "trading-day-check", "status": "ok", "endedAt": "2026-12-11T19:05:00+08:00", "secondsSincePrev": null, "note": "新浪指数快照与 12-10 比对，确认为交易日"},
+  {"name": "collect", "status": "degraded", "endedAt": "2026-12-11T19:20:00+08:00", "secondsSincePrev": 900, "note": "tushare daily/daily_basic + 东财涨跌停池 + 新浪指数 + iFinD 申万行业/两融；tushare index_daily 触发 1 次/小时限频（改用新浪）；iFinD 北向成交额未取"},
+  {"name": "calc", "status": "ok", "endedAt": "2026-12-11T19:24:00+08:00", "secondsSincePrev": 240, "note": "数值层组装（临时重建链）"},
+  {"name": "narrative", "status": "ok", "endedAt": "2026-12-11T19:26:00+08:00", "secondsSincePrev": 120, "note": "叙述层 + 五卡 + 昨日复核"},
+  {"name": "build", "status": "ok", "endedAt": "2026-12-11T19:27:00+08:00", "secondsSincePrev": 60, "note": "独立 HTML 40KB（纯 SVG/CSS，无 echarts）"},
+  {"name": "publish", "status": "ok", "endedAt": "2026-12-11T19:29:00+08:00", "secondsSincePrev": 120, "note": "commit 8e30c2f → verified-pages 成功，线上 200"},
+  {"name": "rebuild-full", "status": "ok", "endedAt": "2026-12-13T09:10:00+08:00", "secondsSincePrev": 136260, "note": "用户提供原管线工具箱后，用原四件套全量重建：collect 26/28 文件（fund_flow tarpit）、三站外部基准 OK、汪汪队 9/9 互证、deep_keys 结构性缺失 0、HTML 1.2MB；commit ba4874d"}
+ ],
+ "sources": [
+  {"name": "tushare daily/daily_basic", "status": "ok", "retries": 0},
+  {"name": "tushare index_daily", "status": "degraded", "retries": 1, "note": "1 次/小时限频，改用新浪指数"},
+  {"name": "东财 push2ex 涨停/跌停池", "status": "ok", "retries": 0},
+  {"name": "新浪指数快照", "status": "ok", "retries": 0},
+  {"name": "iFinD 申万行业行情/资金流/两融", "status": "ok", "retries": 0},
+  {"name": "iFinD 北向成交额", "status": "fail", "retries": 1, "note": "接口未返回，当期标注「本期未更新」"},
+  {"name": "东财 push2delay 资金流", "status": "fail", "retries": 3, "note": "WAF tarpit，页内降级脚本依赖未部署的 page_reader"},
+  {"name": "三站 110.42.251.235 外部基准", "status": "ok", "retries": 0, "note": "12-13 重建时取得"},
+  {"name": "汪汪队份额库差分", "status": "ok", "retries": 0, "note": "12-13 重建；深市 12-11 与站方 9/9 逐只一致"}
+ ],
+ "degraded": [
+  "初版缺 ext_benchmarks / 汪汪队 / 北向；概念矩阵、THS 连续性、中信五风格为 12-10 继承值（文本已标注）",
+  "资金流明细依赖数据宝当日值 + iFinD/腾讯交叉校验（东财 push2delay 不可达）",
+  "独立 HTML 为 40KB 精简版（无 echarts），完整 1.2MB 版于 12-13 重建时产出"
+ ],
+ "publish": {
+  "commit": "ba4874d",
+  "initialCommit": "8e30c2f",
+  "pushedAt": "2026-12-13T09:08:00+08:00",
+  "liveUrl": "https://evanyfm.github.io/futures-workstation/a-share/data/snapshots/20261211.json",
+  "liveVerifiedAt": "2026-12-13T09:10:00+08:00"
+ },
+ "evidence": {
+  "commits": ["8e30c2f", "738d026", "ba4874d"],
+  "workflows": ["verified-pages", "ci", "guard-data-publish"],
+  "incident": "原生成管线随上一执行环境丢失，首期只能以 tushare+东财池+iFinD 临时重建；工具箱到位后全量替换"
+ }
+}

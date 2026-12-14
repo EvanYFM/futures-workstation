@@ -2,14 +2,16 @@
 
 > 派工：更新 A 股 YYYYMMDD 盘后数据，核对资金口径与参与者数据，生成快照和研判，并按本次授权交付。接手时先确认生产脚本的位置。
 
-公开子站在本仓 a-share/。[完整手册](ashare-data-pipeline-handoff.md)列出来源、九步流程、字段契约和原执行环境。正常调度为上海交易日 19:00。日期使用 Asia/Shanghai。
+公开子站在本仓 a-share/。[完整手册](ashare-data-pipeline-handoff.md)列出来源、十步流程、字段契约和原执行环境。**调度语义**：上海交易日 19:00 启动（19:00 是启动时点，不是完成时点——数据宝资金表与北向成交额约 18:30–19:00 才发布，早于 19:00 无法取得完整口径）；**目标 20:30 前完成线上发布，21:30 为宽限上限**，超 21:30 或跨日必须在本次运行日志中写明原因。日期使用 Asia/Shanghai。
+
+每次运行必须在 `a-share/data/runs/<YYYYMMDD>.json` 留下结构化记录（阶段耗时、各源状态与重试次数、降级项、发布 commit、线上核验时间），由 `a-share/pipeline/tools/write_run.py` 生成；缺失运行日志视为本次任务未完成审计闭环。
 
 ## 首次换人先核对材料
 
 | 材料 | 在哪找 | 缺失时还能做什么 |
 |---|---|---|
 | 网页和历史发布样本 | [前端与数据目录](../a-share)、[日期索引](../a-share/data/dashboard-meta.json) | 可直接复核页面、结构与已发布数值 |
-| 采集、计算、组装、构建及验收脚本 | 原手册的生产工作区 reports/；完整 RUNBOOK.md、collect_data.py、collect_participants.py、calc_日期.py、assemble_日期.py、build_dashboard.py、verify.js、station_update.py 等。当前公开子站目录未提供完整执行包 | 向原执行者取得获准访问的私有版本、依赖和最近一次成功样本；记录具体缺件及已验证的步骤。凭网页快照只能核验既有产物 |
+| 采集、计算、组装、构建及验收脚本 | **本仓 [a-share/pipeline/](../a-share/pipeline/)**：稳定脚本（collect_*/fetch_*/patch_daily/verify_daily/build_dashboard + tools/）与 12-11 四件套样本；生产工作区为本地 `a-share-reports/`（含 `data/daily/<date>/` 原始数据与 `data/participants/` 份额库） | 仓库脚本可直接复核逻辑与口径；原始数据或份额库缺失时，只能对已发布快照做结构与数值核验，需向维护者索取工作区副本 |
 | 中途接手所需输入 | 目标日 data/daily/ 归档、参与者滚动序列、补源证据、计算结果及采用的脚本版本 | 对已有产物续验；保留私有可访问位置，回执写清最后验证成功的阶段 |
 
 ## 有生产工作区时执行
@@ -17,7 +19,7 @@
 1. 按交易日历、行情观察日和上次快照确定目标日。源端尚未更新时，保留“待披露”状态。历史快照存在则先核验完整性，再决定是否补录。
 2. 在生产工作区分别执行 `python collect_data.py YYYYMMDD`、`python collect_participants.py YYYYMMDD`。先核对本地版本参数；耗时采集按原手册后台运行并持久化日志。超时单独重试失败来源，保存成功分项。
 3. 按手册 §3–5 补资金流、北向成交和收评。主力净额与超大单/大单拆分逐字段标来源及单位，使用代理风格时标出并留待复核。沪市当日融资与两市滞后两融分别标市场范围和观察日，北向成交额与净买额分列。确实拿不到的字段保留原因。
-4. 复核并运行目标日的 calc 和 assemble 脚本，随后运行 build_dashboard.py、verify.js；参数按交接版本的 RUNBOOK。对照最近合格快照检查必填字段，涨停行业等动态键允许变化。核对八张图、页面 JS 错误、空白或溢出、三大指数高低收、资金流单位、参与者摘要及研判卡；按原手册处理缺失项。
+4. 复核并运行目标日的 calc、assemble、assemble2 脚本，随后运行 `patch_daily.py <date>` 与 `build_dashboard.py <date>`，最后跑交付门禁 `verify_daily.py <date> --html`（必须 PASS）；参数按交接版本的 RUNBOOK。对照最近合格快照检查必填字段，涨停行业等动态键允许变化。核对结构（指数高低收、资金流单位、参与者摘要、研判卡）、占位符与 NaN 残留；不做视觉验收，页面观感由维护者自行查看。
 5. 在生产工作区用 `python station_update.py YYYYMMDD` 对候选部署检出入库，检查只产生预期的 a-share/data 变更。保存经验证的快照和索引。发布阶段依据已有授权及原手册执行，核对推送目标和将要提交的文件，并保留期货、美股及其他站点数据。
 6. 发布后读[线上索引](https://evanyfm.github.io/futures-workstation/a-share/data/dashboard-meta.json)的 `dates[0]`（历史补录则检查目标日在列表且最新日不倒退），检查目标 snapshots/YYYYMMDD.json 可读、JSON 内日期一致，在[子站](https://evanyfm.github.io/futures-workstation/a-share/)选中目标日复核研判与一项当日资金数据。任务含独立日报时，同时交付经核验的 HTML 与核心结论。
 
@@ -26,7 +28,7 @@
 每阶段完结就把以下一行更新到本次任务的私有交接记录，附下一位执行者有权读取的产物链接。成功发布后可以直接引用公开版本。凭据、登录态和未经许可的原始数据留在获准环境。
 
 ```text
-目标日期/截止时点＝　源码提交＝　阶段＝　输入与候选产物位置/版本＝
+目标日期/截止时点＝　源码提交＝　阶段＝　运行日志(a-share/data/runs/日期.json)＝　输入与候选产物位置/版本＝
 采集或回退缺项及观察期＝　验证（通过/失败/跳过）＝
 发布（未要求/待授权/已推送/线上已核验）及提交＝　下一步命令或具体阻塞＝
 ```

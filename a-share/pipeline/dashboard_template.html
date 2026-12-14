@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A股行业轮动与资金流向监控仪表盘 · 2026-10-09</title>
+<!-- 字体走系统栈(不请求外网字体,离线可看); echarts 由 build_dashboard.py 内联(2026-10-14),不再依赖jsdelivr CDN -->
+<script>__ECHARTS__</script>
+<style>
+:root{
+  --ink:#37352f; --ink2:#787774; --ink3:#9b9a97;
+  --line:rgba(55,53,47,0.09); --line2:rgba(55,53,47,0.16);
+  --up:#d44c47; --down:#0f7b6c; --accent:#2383e2;
+  --upbg:rgba(212,76,71,0.08); --downbg:rgba(15,123,108,0.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;color:var(--ink);
+  font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',-apple-system,sans-serif;
+  font-size:14px;line-height:1.625;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:48px 32px 80px}
+.serif{font-family:'Noto Serif SC','Songti SC','SimSun',Georgia,serif}
+.num{font-variant-numeric:tabular-nums}
+a{color:var(--accent);text-decoration:none}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--ink2)}
+
+/* header */
+.masthead{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:8px}
+.masthead h1{font-family:'Noto Serif SC','Songti SC','SimSun',serif;font-size:30px;font-weight:700;letter-spacing:.5px}
+.masthead .sub{color:var(--ink2);font-size:13px;margin-top:8px}
+.masthead .sub b{color:var(--ink);font-weight:600}
+.meta-chips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.chip{font-size:12px;color:var(--ink2);border:1px solid var(--line2);border-radius:4px;padding:2px 10px}
+.mini-table{font-size:12.5px;width:100%}
+.mini-table .row{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.mini-table .row:last-child{border-bottom:none}
+.mini-table .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.mini-table .val{font-variant-numeric:tabular-nums;font-weight:500}
+.mini-table .sub{color:var(--ink3);font-size:11.5px;font-variant-numeric:tabular-nums}
+.lb-box{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px}
+.lb-item{border:1px solid var(--line2);border-radius:6px;padding:6px 12px;text-align:center}
+.lb-item .n{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.lb-item .t{font-size:11.5px;color:var(--ink3)}
+.dots{font-size:10px;letter-spacing:1px}
+.dots.up{color:var(--up)}.dots.down{color:var(--down)}
+
+/* section */
+section{padding:34px 0 6px;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:none}
+.sec-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.sec-head h2{font-family:'Noto Serif SC','Songti SC','SimSun',serif;font-size:21px;font-weight:600}
+.sec-head .tag{font-size:12px;color:var(--ink3)}
+.sec-desc{color:var(--ink2);font-size:13px;margin-bottom:20px;max-width:none;line-height:1.9}
+h3.blk{font-size:13px;font-weight:600;color:var(--ink);margin:26px 0 12px;display:flex;gap:6px;align-items:center}
+h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
+
+/* cards */
+.cards{display:grid;gap:12px}
+.cards.c4{grid-template-columns:repeat(4,1fr)}
+.cards.c3{grid-template-columns:repeat(3,1fr)}
+.cards.c5{grid-template-columns:repeat(5,1fr)}
+.cards.c6{grid-template-columns:repeat(6,1fr)}
+@media(max-width:900px){.cards.c4,.cards.c5,.cards.c6{grid-template-columns:repeat(2,1fr)}.cards.c3{grid-template-columns:1fr}}
+.card{border:1px solid var(--line2);border-radius:6px;padding:14px 16px;background:transparent;transition:border-color .15s}
+.card:hover{border-color:rgba(55,53,47,0.4)}
+.card .k{font-size:12px;color:var(--ink2);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.card .k>span:first-child{flex:none;white-space:nowrap} /* 2026-11-25修复: 标签防收缩(窄卡下一字一格竖排问题) */
+.card .k>span:last-child{flex:1;min-width:0;text-align:right}
+.card .v{font-size:22px;font-weight:600;margin-top:4px;letter-spacing:.2px}
+.card .s{font-size:12px;color:var(--ink3);margin-top:2px}
+.card .mini{font-size:11.5px;color:var(--ink3);margin-top:6px;line-height:1.55}
+.card .mini b{color:var(--ink2);font-weight:500}
+
+/* 涨跌家数条 */
+.breadth{margin-top:14px}
+.breadth-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 6px}
+.breadth-bar .seg-up{background:var(--up);opacity:.75}
+.breadth-bar .seg-flat{background:#c9c8c4}
+.breadth-bar .seg-down{background:var(--down);opacity:.75}
+.breadth-cap{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2)}
+
+/* 资金主线 */
+.flow-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:900px){.flow-grid{grid-template-columns:1fr}}
+.order-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.order-card{border:1px solid var(--line2);border-radius:6px;padding:10px 12px}
+.order-card .ok{font-size:11.5px;color:var(--ink2)}
+.order-card .ov{font-size:17px;font-weight:600;margin-top:2px}
+.order-card .os{font-size:11px;color:var(--ink3)}
+.chart{width:100%;height:230px}
+.chart.tall{height:640px}
+.chart.mid{height:300px}
+.chart.small{height:200px}
+
+/* 行业热力网格 */
+.heat-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+@media(max-width:900px){.heat-grid{grid-template-columns:repeat(4,1fr)}}
+.cell{border-radius:5px;padding:9px 6px;text-align:center;cursor:default;border:1px solid transparent;transition:transform .1s,border-color .1s}
+.cell:hover{transform:translateY(-1px);border-color:rgba(55,53,47,0.35)}
+.cell .cn{font-size:12px;font-weight:500;display:block;white-space:nowrap}
+.cell .cp{font-size:12.5px;font-weight:600;display:block;margin-top:1px}
+#heat-tip{position:fixed;z-index:99;background:#37352f;color:#fff;border-radius:5px;padding:8px 12px;font-size:12px;line-height:1.6;pointer-events:none;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:240px}
+.legend{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--ink2);margin:10px 0 14px;flex-wrap:wrap}
+.legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+/* 五风格 */
+.style-rank{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.rank-pill{border:1px solid var(--line2);border-radius:14px;padding:3px 13px;font-size:12.5px}
+.window-tabs{display:flex;gap:6px;margin:6px 0 10px}
+.wtab{border:1px solid var(--line2);background:transparent;border-radius:4px;padding:3px 14px;font-size:12.5px;color:var(--ink2);cursor:pointer;font-family:inherit}
+.wtab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sig-box{border:1px solid var(--line2);border-left:3px solid var(--ink);border-radius:6px;padding:14px 18px;margin-top:14px;background:rgba(55,53,47,0.025)}
+.sig-box .sb-t{font-weight:600;font-size:13.5px}
+.sig-box .sb-b{color:var(--ink2);font-size:13px;margin-top:6px}
+.matrix{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+.matrix th{font-weight:500;color:var(--ink2);text-align:right;padding:7px 10px;border-bottom:1px solid var(--line)}
+.matrix th:first-child{text-align:left}
+.matrix td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.matrix td:first-child{text-align:left;font-weight:500}
+.matrix tr:hover td{background:rgba(55,53,47,0.03)}
+.spread-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+@media(max-width:900px){.spread-grid{grid-template-columns:1fr}}
+.spread-card{border:1px solid var(--line2);border-radius:6px;padding:11px 14px}
+.spread-card .sk{font-size:11.5px;color:var(--ink2)}
+.spread-card .sv{font-size:18px;font-weight:600;margin-top:2px}
+.spread-card .ss{font-size:11.5px;color:var(--ink3);margin-top:3px}
+
+/* 北向 */
+.nb-top{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.nb-pill{border:1px solid var(--line2);border-radius:6px;padding:8px 14px;font-size:12.5px}
+.nb-pill b{font-weight:600}
+
+/* 研判 */
+.call-cards{display:grid;grid-template-columns:1fr;gap:12px}
+@media(max-width:900px){.call-cards{grid-template-columns:1fr}}
+.call-card{border:1px solid var(--line2);border-radius:6px;padding:16px 18px}
+.call-card .cc-tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:3px;padding:2px 9px;margin-bottom:9px;letter-spacing:.5px}
+.cc-tag.over{background:var(--upbg);color:var(--up);border:1px solid rgba(212,76,71,.35)}
+.cc-tag.watch{background:rgba(35,131,226,0.08);color:var(--accent);border:1px solid rgba(35,131,226,.35)}
+.cc-tag.reduce{background:var(--downbg);color:var(--down);border:1px solid rgba(15,123,108,.35)}
+.call-card .cc-t{font-size:15px;font-weight:600}
+.call-card .cc-b{font-size:12.8px;color:var(--ink2);margin-top:8px;line-height:1.7}
+.call-card .cc-b b{color:var(--ink);font-weight:600}
+.call-card .cc-e{font-size:11.5px;color:var(--ink3);margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+
+/* footer */
+.foot{padding-top:30px;color:var(--ink3);font-size:12px;line-height:1.8}
+.foot .disc{margin-top:12px;padding:12px 16px;border:1px solid var(--line);border-radius:6px;color:var(--ink2)}
+.src{margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ═══════════ 头部 ═══════════ -->
+<div class="masthead">
+  <h1>📅 A股行业轮动与资金流向监控仪表盘</h1>
+  <div class="sub" id="mh-sub">数据日期加载中</div>
+  <div class="meta-chips" id="mh-chips"></div>
+</div>
+
+<!-- ═══════════ ① 大盘概览与今日资金主线 ═══════════ -->
+<section>
+  <div class="sec-head"><h2>① 大盘概览与今日资金主线</h2><span class="tag">Market Overview &amp; Money Flow</span></div>
+  <div class="sec-desc" id="desc-market">当日盘面由数据驱动填充。</div>
+
+  <div class="cards c4" id="idx-cards"></div>
+
+  <div class="breadth">
+    <h3 class="blk">涨跌家数 <span class="hint">全A口径 · 数据宝/腾讯行情测算</span></h3>
+    <div class="breadth-bar">
+      <div class="seg-up" id="seg-up"></div><div class="seg-flat" id="seg-flat"></div><div class="seg-down" id="seg-down"></div>
+    </div>
+    <div class="breadth-cap">
+      <span class="up">▲ 上涨 <b id="nb-up"></b></span>
+      <span class="flat">■ 持平 <b id="nb-flat"></b></span>
+      <span class="down">▼ 下跌 <b id="nb-down"></b></span>
+      <span>涨停 <b class="up num" id="nb-lu"></b> · 跌停 <b class="down num" id="nb-ld"></b>（含 ±10%±及以上测算）</span>
+    </div>
+  </div>
+
+  <h3 class="blk">今日资金主线：单型资金净分布 <span class="hint">东方财富口径 · 主力 = 超大单 + 大单</span></h3>
+  <div class="flow-grid">
+    <div class="card">
+      <div class="k"><span>超大单净流入</span><span id="ff-super-pct"></span></div>
+      <div class="v num" id="ff-super"></div>
+      <div class="mini">流入 <b id="ff-super-in"></b> / 流出 <b id="ff-super-out"></b> 亿元</div>
+    </div>
+    <div class="card">
+      <div class="k"><span>大单净流入</span><span id="ff-big-pct"></span></div>
+      <div class="v num" id="ff-big"></div>
+      <div class="mini">流入 <b id="ff-big-in"></b> / 流出 <b id="ff-big-out"></b> 亿元</div>
+    </div>
+    <div class="card">
+      <div class="k"><span>中单净流入</span><span></span></div>
+      <div class="v num" id="ff-mid"></div>
+      <div class="mini">流入 <b id="ff-mid-in"></b> / 流出 <b id="ff-mid-out"></b> 亿元</div>
+    </div>
+    <div class="card">
+      <div class="k"><span>小单净流入</span><span></span></div>
+      <div class="v num" id="ff-small"></div>
+      <div class="mini">流入 <b id="ff-small-in"></b> / 流出 <b id="ff-small-out"></b> 亿元</div>
+    </div>
+  </div>
+  <div class="flow-grid" style="margin-top:10px">
+    <div class="card">
+      <div class="k"><span>主力资金分板块净流入（数据宝口径）</span></div>
+      <div class="order-cards">
+        <div class="order-card"><div class="ok">创业板</div><div class="ov down num" id="sp-cy"></div><div class="os">亿元</div></div>
+        <div class="order-card"><div class="ok">科创板</div><div class="ov down num" id="sp-kc"></div><div class="os">亿元</div></div>
+        <div class="order-card"><div class="ok">沪深300成份</div><div class="ov down num" id="sp-hs"></div><div class="os">亿元</div></div>
+      </div>
+      <div class="mini" style="margin-top:8px" id="ff-note"></div>
+    </div>
+    <div class="card">
+      <div class="k"><span>近5个交易日主力净流入（亿元）</span></div>
+      <div class="chart small" id="ch-main5d"></div>
+    </div>
+  </div>
+
+  <h3 class="blk">成交额一年分位 <span class="hint">申万A指口径（沪深，不含北交所）· 过去一年日线</span></h3>
+  <div class="flow-grid">
+    <div class="card">
+      <div class="k"><span>今日两市成交（申万A指口径）</span><span id="tp-badge" class="num"></span></div>
+      <div class="v num" id="tp-today"></div>
+      <div class="mini">一年分位 <b id="tp-pct"></b> · 中位数 <b id="tp-med"></b> · 90分位 <b id="tp-p90"></b> · 20日均值 <b id="tp-ma20"></b>（亿元）</div>
+      <div class="mini" style="margin-top:4px" id="tp-note"></div>
+    </div>
+    <div class="card">
+      <div class="k"><span>近一年成交额分布与今日位置</span></div>
+      <div class="chart small" id="ch-turnover"></div>
+    </div>
+  </div>
+
+  <h3 class="blk" style="margin-top:18px">风格轮动强弱：宽基指数多周期对比 <span class="hint">大盘价值 ↔ 小盘成长 · 官方指数收盘口径</span></h3>
+  <div class="sec-desc">宽基指数当日涨跌与多周期（60D/1Y）收益对比，用于大小盘/成长价值风格切换判断（官方指数收盘口径）。</div>
+  <div class="cards c6" id="broad-cards"></div>
+  <h3 class="blk">宽基指数近一年归一化走势 <span class="hint" id="broad-range-hint">起点=100（各指数首日归一，仅比形状）</span></h3>
+  <div class="chart mid" id="ch-broad"></div>
+</section>
+
+<!-- ═══════════ ② 31行业涨跌热力网格 ═══════════ -->
+<section>
+  <div class="sec-head"><h2>② 申万一级行业涨跌热力网格</h2><span class="tag">31 Industries Heatmap</span></div>
+  <div class="sec-desc">涨跌幅采用申万官方指数收盘口径；<b>悬停任意行业可查看当日主力资金净流入</b>（证券时报·数据宝口径，亿元）。</div>
+  <div class="legend">
+    <span><span class="sw" style="background:rgba(212,76,71,.75)"></span>上涨</span>
+    <span><span class="sw" style="background:#c9c8c4"></span>持平</span>
+    <span><span class="sw" style="background:rgba(15,123,108,.75)"></span>下跌</span>
+    <span style="color:var(--ink3)">色深代表涨跌幅度</span>
+  </div>
+  <div class="heat-grid" id="heat-grid"></div>
+  <div id="heat-tip"></div>
+  <div class="sec-desc" id="desc-indflow2" style="margin-top:12px"></div>
+
+  <h3 class="blk" style="margin-top:18px">行业资金连续性（同花顺口径） <span class="hint">今日/3日/5日资金净额同向记连续</span></h3>
+  <div class="flow-grid">
+    <div class="card">
+      <div class="k"><span>连续净流入行业（亿元）</span></div>
+      <div id="ths-in" class="mini-table"></div>
+    </div>
+    <div class="card">
+      <div class="k"><span>连续净流出行业（亿元）</span></div>
+      <div id="ths-out" class="mini-table"></div>
+    </div>
+  </div>
+  <div class="mini" style="margin-top:8px;color:var(--ink3)">注：同花顺行业分类（90 个）与申万一级（31 个）口径不同，连续性榜单独立展示；近5日行业热力矩阵已按需求移除（2026-12-09）。</div>
+</section>
+
+
+<!-- 风格轮动板块已并入①(2026-12-09): 宽基指数代表大盘与资金主线趋势 -->
+
+<!-- ═══════════ ⑥ 中国五风格走势 ═══════════ -->
+<section>
+  <div class="sec-head"><h2>③ 中国五风格走势</h2><span class="tag">CITICS Style Index · 金融/稳定/消费/周期/成长</span></div>
+  <div class="sec-desc" id="desc-citics">中信五风格指数（CI005917–CI005921），口径与当日代理说明见下。</div>
+
+  <div class="cards c5" id="style-cards"></div>
+
+  <h3 class="blk">风格强弱排序 <span class="hint">按近60日收益</span></h3>
+  <div class="style-rank" id="style-rank"></div>
+
+  <h3 class="blk">五风格归一化走势 <span class="hint">支持窗口切换</span></h3>
+  <div class="window-tabs" id="style-tabs">
+    <button class="wtab" data-w="5">5D</button>
+    <button class="wtab" data-w="20">20D</button>
+    <button class="wtab" data-w="60">60D</button>
+    <button class="wtab on" data-w="0">1Y</button>
+  </div>
+  <div class="chart mid" id="ch-style"></div>
+
+  <h3 class="blk">市场风格评价区</h3>
+  <div class="sig-box">
+    <div class="sb-t" id="sig-title"></div>
+    <div class="sb-b" id="sig-body"></div>
+  </div>
+  <div class="cards c5" id="style-evals" style="margin-top:12px"></div>
+
+  <h3 class="blk">风格轮动矩阵 <span class="hint">单位 % · 红=涨 绿=跌 · 色深=幅度</span></h3>
+  <table class="matrix" id="style-matrix"></table>
+
+  <h3 class="blk">风格价差与拥挤度 <span class="hint">价差=多周期收益之差 · 拥挤度基于风格间动量离散度测算，仅供参考</span></h3>
+  <div class="spread-grid" id="spreads"></div>
+</section>
+
+<!-- 北向板块已移除(2026-12-09用户要求): 北向数据精简并入参与者外资卡·narrative.north字段保留·nb/desc-north渲染JS已同步清理 -->
+
+<!-- ═══════════ ⑤ 短线情绪与杠杆资金 ═══════════ -->
+<section>
+  <div class="sec-head"><h2>④ 短线情绪与杠杆资金</h2><span class="tag">Limit-Up Pool · Margin Trading · ETF</span></div>
+  <div class="sec-desc" id="desc-margin">涨停池为交易所口径；两融为 T+1 披露（口径说明见下）；ETF 为股票/债券型成交榜（剔除货币型）。</div>
+
+  <div class="cards c4" id="zt-cards"></div>
+
+  <div class="flow-grid" style="margin-top:10px">
+    <div class="card">
+      <div class="k"><span>连板梯队</span></div>
+      <div id="lb-ladder" class="lb-box"></div>
+      <div class="mini" style="margin-top:6px" id="zt-ind-chips"></div>
+    </div>
+    <div class="card">
+      <div class="k"><span>封板节奏与炸板</span></div>
+      <div id="seal-stats" class="mini-table"></div>
+    </div>
+  </div>
+
+  <!-- ▽▽ 2026-11-21新增: 外部基准分位区(涨跌停/两融历史分位+期指贴水+汪汪队双口径) ▽▽ -->
+  <div class="cards c4" id="xb-pct-cards" style="margin-top:10px"></div>
+  <div class="flow-grid" style="margin-top:10px">
+    <div class="card">
+      <div class="k"><span>股指期货年化贴水 <span class="hint">主力合约 · 正=贴水%</span></span></div>
+      <div id="xb-basis" class="mini-table"></div>
+      <div class="mini" style="margin-top:4px" id="xb-basis-note"></div>
+    </div>
+    <div class="card">
+      <div class="k"><span>宽基ETF净申购·双口径 <span class="hint">官方披露 vs 自建实时</span></span></div>
+      <div id="xb-etf2" class="mini-table"></div>
+      <div class="mini" style="margin-top:4px" id="xb-etf2-note"></div>
+    </div>
+  </div>
+  <!-- △△ 外部基准区结束 △△ -->
+
+  <div class="flow-grid" style="margin-top:10px">
+    <div class="card">
+      <div class="k"><span>沪深两融余额（亿元）</span></div>      <div class="chart small" id="ch-margin"></div>
+      <div class="mini" style="margin-top:4px" id="mg-note"></div>
+    </div>
+    <div class="card">
+      <div class="k"><span>ETF 成交额榜 TOP10 <span class="hint">剔除货币型 · 亿元</span></span></div>
+      <div id="etf-list" class="mini-table"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════ ⑥ 昨日研判复核（纪律：昨日条件原样保留逐项标注，不允许事后删除不利条件） ═══════════ -->
+<section>
+  <div class="sec-head"><h2>⑤ 昨日研判复核</h2><span class="tag">Yesterday's Calls Review · 研判纪律</span></div>
+  <div class="sec-desc">昨日清单与预判的逐项兑现情况。触发/未触发/数据不足逐项标注，<b>不允许事后删除不利条件</b>。</div>
+  <div id="yr-box"></div>
+</section>
+
+<!-- ═══════════ ⑦ 行业配置研判 ═══════════ -->
+<section>
+  <div class="sec-head"><h2>⑥ 行业配置研判</h2><span class="tag">Calls · 结合五风格多周期与参与者约束</span></div>
+  <div class="sec-desc">基于当日资金流向、行业景气信号、五风格多周期表现与参与者动量给出的方向性研判，每日由当日数据驱动。<b>仅供参考，不构成投资建议。</b></div>
+  <div class="call-cards" id="call-cards"></div>
+  <div class="sig-box" style="margin-top:14px;border-left-color:var(--accent)">
+    <div class="sb-t" id="calls-sig-t">📌 风格底仓建议</div>
+    <div class="sb-b" id="calls-sig-b"></div>
+  </div>
+  <div class="sig-box" style="margin-top:10px">
+    <div class="sb-t" id="calls-pi-t">参与者动量对研判的约束</div>
+    <div class="sb-b" id="calls-pi-b"></div>
+  </div>
+</section>
+
+<!-- ═══════════ ⑪ 参与者行为画像 ═══════════ -->
+<section>
+  <div class="sec-head"><h2>⑦ 市场参与者行为画像</h2><span class="tag">Six Player Types · 代理指标推断（非持仓证据）</span></div>
+  <div class="sec-desc">六类参与者的行为由代理指标推断（ETF成交≠净申购、红利跑赢≠保险持仓、大单≠公募），结论均为假设+证据+待验证框架。</div>
+  <div class="cards" id="part-cards" style="grid-template-columns:1fr"></div>
+  <div class="sig-box" style="margin-top:12px">
+    <div class="sb-t" id="part-concl-t">主导权排序</div>
+    <div class="sb-b" id="part-concl-b"></div>
+  </div>
+</section>
+
+<!-- ═══════════ 页脚 ═══════════ -->
+<div class="foot">
+  <div class="src">
+    数据来源：申万宏源研究官网（申万一级行业指数/申万风格指数，行业涨跌幅口径）· 证券时报·数据宝《当日主力资金流向日报》（行业与个股主力资金，页面单独标注）· 东方财富数据中心（单型资金分布、大盘资金流、两融）· 上交所（沪市融资余额）· 腾讯行情（指数收盘）· 交易所/东方财富Choice（北向资金成交）· 中信风格指数 CI005917–CI005921（历史为官方点位，当日点为申万风格指数代理并已标注）· 财联社/央视财经（收评叙事）。各模块口径以页面 note 字段为准。
+  </div>
+  <div class="disc">⚠️ 本仪表盘由 AI 自动生成，仅作信息整理与研究参考，<b>不构成任何投资建议</b>。数据以各官方披露为准，不同数据商对"主力资金"口径存在差异（本页已分别标注）。股市有风险，投资需谨慎。</div>
+</div>
+
+</div>
+
+<script>
+const DATA = __DATA__;
+const fmt = (x, d=2) => (x==null ? '—' : x.toFixed(d));
+const sgn = x => x > 0 ? '+' : '';
+const cls = x => x > 0 ? 'up' : (x < 0 ? 'down' : 'flat');
+const $ = id => document.getElementById(id);
+/* 2026-12-08排版优化: 长文本①②③序号自动分行(要点独立成段) */
+const fmtPara = s => String(s == null ? "" : s).replace(/([；;。！？])\s*(?=[①②③④⑤⑥⑦⑧⑨⑩⑪⑫])/g, "$1<br><br>");
+
+/* ── 头部 masthead（2026-11-05修复: 原为建模板日静态残留） ── */
+$('mh-sub').innerHTML = '数据日期：<b>' + (DATA.date_display || DATA.date) + '</b> · 收盘复盘 · 生成于 ' + (DATA.generated_at || '');
+$('mh-chips').innerHTML = (DATA.meta_chips || []).map(t => '<span class="chip">' + t + '</span>').join('');
+
+/* ── ① 指数卡 ── */
+$('idx-cards').innerHTML = DATA.indices.map(r => `
+  <div class="card">
+    <div class="k"><span>${r.name}</span><span class="${cls(r.pct)} num">${sgn(r.pct)}${fmt(r.pct)}%</span></div>
+    <div class="v num">${fmt(r.close)}</div>
+    <div class="s num">${r.turnover && r.turnover > 1 ? `成交 ${r.turnover.toLocaleString()} 亿元` : '成交 —'}${r.high ? ` · 日内振幅 ${r.high}/${r.low}` : ''}</div>
+  </div>`).join('');
+
+/* ── 涨跌家数 ── */
+const M = DATA.market, FLAT = M.flat != null ? M.flat : '—', tot = M.up + M.down + (M.flat || 0);
+$('seg-up').style.flex = M.up; $('seg-flat').style.flex = M.flat || 1; $('seg-down').style.flex = M.down;
+$('nb-up').textContent = M.up; $('nb-flat').textContent = FLAT; $('nb-down').textContent = M.down;
+$('nb-lu').textContent = M.limit_up; $('nb-ld').textContent = M.limit_down;
+
+/* ── 大小单 ── */
+const F = DATA.fund_flow.today;
+const setCard = (pre, val, pct) => {
+  $(pre).textContent = sgn(val) + fmt(val) + ' 亿';
+  $(pre).className = 'v num ' + cls(val);
+  if (pct != null) { const e = $(pre + '-pct'); e.textContent = sgn(pct) + fmt(pct) + '%'; e.className = cls(pct) + ' num'; }
+};
+setCard('ff-super', F.super, -0.47); setCard('ff-big', F.big, -0.45);
+setCard('ff-mid', F.mid, null); setCard('ff-small', F.small, null);
+$('ff-super-in').textContent = fmt(F.super_in); $('ff-super-out').textContent = fmt(F.super_out);
+$('ff-big-in').textContent = fmt(F.big_in); $('ff-big-out').textContent = fmt(F.big_out);
+$('ff-mid-in').textContent = fmt(F.mid_in); $('ff-mid-out').textContent = fmt(F.mid_out);
+$('ff-small-in').textContent = fmt(F.small_in); $('ff-small-out').textContent = fmt(F.small_out);
+$('sp-cy').textContent = fmt(DATA.fund_flow.splits['创业板']);
+$('sp-kc').textContent = fmt(DATA.fund_flow.splits['科创板']);
+$('sp-hs').textContent = fmt(DATA.fund_flow.splits['沪深300成份']);
+(function(){const F=DATA.fund_flow.today,EM=DATA.fund_flow.days[DATA.fund_flow.days.length-1];
+const emp=F.main_em!=null?(F.main_em>0?'净流入 ':'净流出 ')+Math.abs(F.main_em)+' 亿'+(F.main_em_pct!=null?'（'+F.main_em_pct+'%）':''):'流向数据缺失'; // 2026-11-18修复: main_em_pct为null时不再输出空括号（）
+const smp=F.small!=null?(F.small>0?'净流入 ':'净流出 ')+Math.abs(F.small)+' 亿':'额缺失';
+$('ff-note').innerHTML = DATA.fund_flow.note_stcn + '；东财口径主力' + emp + '，小单' + smp + '。';})(); // 2026-11-03修复: 原硬编码174.75亿/215.94亿为建模板日静态残留
+
+/* ── ② 热力网格 ── */
+const grid = $('heat-grid'), tip = $('heat-tip');
+DATA.industries.forEach(ind => {
+  const a = Math.min(Math.abs(ind.pct) / 5.3, 1) * 0.62 + 0.1;
+  const bg = ind.pct > 0 ? `rgba(212,76,71,${a})` : (ind.pct < 0 ? `rgba(15,123,108,${a})` : '#eceae7');
+  const el = document.createElement('div');
+  el.className = 'cell'; el.style.background = bg;
+  el.innerHTML = `<span class="cn">${ind.name}</span><span class="cp num" style="color:${ind.pct>=0?'#fff':'#fff'}">${sgn(ind.pct)}${fmt(ind.pct)}%</span>`;
+  el.addEventListener('mousemove', e => {
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - 250) + 'px';
+    tip.style.top = (e.clientY + 14) + 'px';
+    tip.innerHTML = `<b>${ind.name}</b>（申万一级）<br>当日涨跌：<b>${sgn(ind.pct)}${fmt(ind.pct)}%</b><br>主力资金：${ind.flow == null ? '<span style="opacity:.7">当日值未发布（—）</span>' : (ind.flow >= 0 ? '<span style="color:#ff9d98">' : '<span style="color:#7fd8cb">') + sgn(ind.flow) + fmt(ind.flow) + ' 亿元</span>'}<br><span style="opacity:.6">数据宝口径 · 当日系列文未全量发布时未发布行业显—</span>`;
+  });
+  el.addEventListener('mouseleave', () => tip.style.display = 'none');
+  grid.appendChild(el);
+});
+
+/* ── ECharts 公共配置 ── */
+const AX = { axisLine: {lineStyle:{color:'rgba(55,53,47,0.16)'}}, axisTick:{show:false},
+  axisLabel:{color:'#787774',fontSize:11}, splitLine:{lineStyle:{color:'rgba(55,53,47,0.07)'}} };
+const TIP = { backgroundColor:'#37352f', borderWidth:0, textStyle:{color:'#fff',fontSize:12},
+  extraCssText:'border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:8px 12px;' };
+const charts = [];
+const mk = (id, opt) => { const c = echarts.init($(id), null, {renderer:'canvas'}); c.setOption(opt); charts.push(c); return c; };
+addEventListener('resize', () => charts.forEach(c => c.resize()));
+
+/* ── ① 近5日主力净流入柱图 ── */
+mk('ch-main5d', {
+  grid:{left:44,right:10,top:18,bottom:22},
+  tooltip:{...TIP, formatter: p => `${p[0].name}<br>主力净流入 <b>${sgn(p[0].value)}${fmt(p[0].value)}</b> 亿元`},
+  xAxis:{type:'category',data:DATA.fund_flow.days.map(d=>d.date),...AX},
+  yAxis:{type:'value',...AX},
+  series:[{type:'bar',barWidth:22,
+    data:DATA.fund_flow.days.map(d=>({value:d.main, itemStyle:{color:d.main>=0?'#d44c47':'#0f7b6c',opacity:.8}}))}]
+});
+
+$('broad-cards').innerHTML = DATA.broad_styles.map(b => `
+  <div class="card">
+    <div class="k"><span>${b.name}</span><span class="${cls(b.pct)} num">${sgn(b.pct)}${fmt(b.pct)}%</span></div>
+    <div class="mini" style="margin-top:6px">
+      5D <b class="${cls(b.r5)} num">${sgn(b.r5)}${fmt(b.r5)}%</b><br>
+      20D <b class="${cls(b.r20)} num">${sgn(b.r20)}${fmt(b.r20)}%</b><br>
+      60D <b class="${cls(b.r60)} num">${sgn(b.r60)}${fmt(b.r60)}%</b> · 1Y <b class="${cls(b.r250)} num">${sgn(b.r250)}${fmt(b.r250)}%</b>
+    </div>
+  </div>`).join('');
+const BCOLORS = {'上证50':'#37352f','沪深300':'#9b9a97','中证500':'#c9c8c4','中证1000':'#d44c47','国证成长':'#e8913d','国证价值':'#0f7b6c'};
+mk('ch-broad', {
+  grid:{left:40,right:16,top:30,bottom:46},
+  tooltip:{...TIP, trigger:'axis', formatter: ps => ps.map(p=>`${p.marker}${p.seriesName} <b>${fmt(p.value[1],1)}</b>`).join('<br>')},
+  legend:{top:0,textStyle:{color:'#787774',fontSize:11},itemWidth:16,itemHeight:2},
+  xAxis:{type:'time',...AX,axisLabel:{color:'#9b9a97',fontSize:10,formatter:v=>echarts.time.format(v,'{MM}/{yy}',false)}},
+  yAxis:{type:'value',...AX,scale:true},
+  series: DATA.broad_styles.filter(b=>['上证50','中证1000','国证成长','国证价值'].includes(b.name))
+    .map(b=>({name:b.name,type:'line',showSymbol:false,lineStyle:{width:b.name==='国证价值'||b.name==='中证1000'?2.2:1.4},
+      itemStyle:{color:BCOLORS[b.name]},data:b.hist.map(h=>[h[0], Math.round(h[1]/b.hist[0][1]*10000)/100])}))
+});
+
+/* ── ⑤ 五风格卡 ── */
+const SCOLORS = {'金融':'#b8860b','稳定':'#0f7b6c','消费':'#c86b85','周期':'#8a7f6d','成长':'#2383e2'};
+$('style-cards').innerHTML = DATA.citics_styles.map(s => `
+  <div class="card">
+    <div class="k"><span>${s.name}</span><span style="color:${SCOLORS[s.name]};font-size:11px">${s.code}</span></div>
+    <div class="mini" style="margin-top:6px">
+      5D <b class="${cls(s.r5)} num">${sgn(s.r5)}${fmt(s.r5)}%</b><br>
+      30D <b class="${cls(s.r30)} num">${sgn(s.r30)}${fmt(s.r30)}%</b><br>
+      60D <b class="${cls(s.r60)} num">${sgn(s.r60)}${fmt(s.r60)}%</b><br>
+      1Y <b class="${cls(s.r250)} num">${sgn(s.r250)}${fmt(s.r250)}%</b>
+    </div>
+  </div>`).join('');
+const rank = [...DATA.citics_styles].sort((a,b) => b.r60 - a.r60);
+$('style-rank').innerHTML = rank.map((s,i) => `
+  <span class="rank-pill" style="border-left:3px solid ${SCOLORS[s.name]}">
+    <span style="color:var(--ink3)">${i+1}.</span> ${s.name}
+    <b class="${cls(s.r60)} num" style="margin-left:4px">${sgn(s.r60)}${fmt(s.r60)}%</b>
+    <span style="color:var(--ink3);font-size:11px;margin-left:2px">/60D</span>
+  </span>`).join('');
+
+/* 五风格走势图 + 窗口切换 */
+let styleChart = null;
+function renderStyle(w) {
+  const series = DATA.citics_styles.map(s => {
+    let hist = s.hist;
+    if (w > 0) hist = hist.slice(-(w + 1));
+    const base = hist[0][1];
+    return { name:s.name, type:'line', showSymbol:false, lineStyle:{width:1.8},
+      itemStyle:{color:SCOLORS[s.name]},
+      data: hist.map(h => [h[0], +(h[1]/base*100).toFixed(2)]) };
+  });
+  const opt = {
+    grid:{left:40,right:16,top:30,bottom:46},
+    tooltip:{...TIP, trigger:'axis', formatter: ps => ps[0].value[0].slice(0,10).replace(/-/g,'/') + '<br>' +
+      ps.map(p=>`${p.marker}${p.seriesName} <b>${fmt(p.value[1],1)}</b>`).join('<br>')},
+    legend:{top:0,textStyle:{color:'#787774',fontSize:11},itemWidth:16,itemHeight:2},
+    xAxis:{type:'time',...AX,axisLabel:{color:'#9b9a97',fontSize:10,formatter:v=>echarts.time.format(v,'{MM}/{yy}',false)}},
+    yAxis:{type:'value',...AX,scale:true},
+    series };
+  if (!styleChart) styleChart = mk('ch-style', opt);
+  else styleChart.setOption(opt, true);
+}
+renderStyle(0);
+$('style-tabs').addEventListener('click', e => {
+  if (!e.target.dataset.w) return;
+  document.querySelectorAll('#style-tabs .wtab').forEach(b => b.classList.remove('on'));
+  e.target.classList.add('on');
+  renderStyle(+e.target.dataset.w);
+});
+
+/* 信号箱 */
+$('sig-title').textContent = `🔍 风格信号：${DATA.style_regime.regime}`;
+$("sig-body").innerHTML = fmtPara(`${DATA.style_regime.conclusion}<br>方法说明：${DATA.style_regime.report[1].body}`);
+
+/* 五风格评价卡 */
+const evalText = s => {
+  const parts = [];
+  if (s.r60 > 3) parts.push(`中期强势，60日${sgn(s.r60)}${fmt(s.r60)}%，趋势资金的主要根据地`);
+  else if (s.r60 < -10) parts.push(`中期深度回撤（60日${fmt(s.r60)}%），处于风格劣势端`);
+  else parts.push(`中期表现平淡（60日${sgn(s.r60)}${fmt(s.r60)}%）`);
+  if (s.r5 > 1) parts.push(`短线动能向上（5日+${fmt(s.r5)}%）`);
+  else if (s.r5 < -1) parts.push(`短线仍在走弱（5日${fmt(s.r5)}%）`);
+  else parts.push(`短线企稳`);
+  return parts.join('；') + '。';
+};
+$('style-evals').innerHTML = DATA.citics_styles.map(s => `
+  <div class="card" style="border-top:3px solid ${SCOLORS[s.name]}">
+    <div class="k"><span style="font-weight:600;color:var(--ink)">${s.name}</span></div>
+    <div class="mini" style="color:var(--ink2);font-size:12px;margin-top:6px">${evalText(s)}</div>
+  </div>`).join('');
+
+/* 轮动矩阵 */
+const periods = [['r5','5D'],['r20','20D'],['r60','60D'],['ry','1Y']];
+let mh = '<tr><th>风格 \\ 周期</th>' + periods.map(p=>`<th>${p[1]}</th>`).join('') + '</tr>';
+rank.forEach(s => {
+  mh += `<tr><td style="border-left:3px solid ${SCOLORS[s.name]}">${s.name}</td>`;
+  periods.forEach(p => {
+    const v = s[p[0]], a = Math.min(Math.abs(v)/20,1)*0.55+0.08;
+    const bg = v>0 ? `rgba(212,76,71,${a})` : `rgba(15,123,108,${a})`;
+    mh += `<td style="background:${bg};color:#fff;font-weight:600">${sgn(v)}${fmt(v)}%</td>`;
+  });
+  mh += '</tr>';
+});
+$('style-matrix').innerHTML = mh;
+
+/* 价差与拥挤度 */
+const S = Object.fromEntries(DATA.citics_styles.map(s=>[s.name,s]));
+const spreads = [
+  {k:'金融 − 成长（60D 价差）', v:S['金融'].r60 - S['成长'].r60, s:'风格分化极端值，历史高位区间，注意均值回归风险'},
+  {k:'稳定 − 成长（60D 价差）', v:S['稳定'].r60 - S['成长'].r60, s:'防御风格相对成长的溢价仍在走阔'},
+  {k:'消费 − 周期（60D 价差）', v:S['消费'].r60 - S['周期'].r60, s:'内需端相对顺周期占优，反映盈利预期分化'},
+];
+const disp5 = Math.max(...DATA.citics_styles.map(s=>s.r5)) - Math.min(...DATA.citics_styles.map(s=>s.r5));
+const disp20 = Math.max(...DATA.citics_styles.map(s=>s.r30)) - Math.min(...DATA.citics_styles.map(s=>s.r30));
+spreads.push({k:'五风格 5D 动量离散度', v:disp5, s: disp5>disp20 ? '短线风格分歧加大→轮动加速，忌单边追高' : '短线风格趋同→主线收敛'});
+spreads.push({k:'五风格 30D 动量离散度', v:disp20, s:'中期分化明显，风格选择的重要性高于行业选择'});
+$('spreads').innerHTML = spreads.map(x => `
+  <div class="spread-card">
+    <div class="sk">${x.k}</div>
+    <div class="sv num" style="color:${x.v>=0?'var(--up)':'var(--down)'}">${sgn(x.v)}${fmt(x.v)} <span style="font-size:12px;color:var(--ink3)">pct</span></div>
+    <div class="ss">${x.s}</div>
+  </div>`).join('');
+
+/* 北向板块已移除(2026-12-09): 数据保留narrative.north/northbound字段·渲染并入参与者外资卡 */
+
+/* ═══════════ v2 新增模块渲染 ═══════════ */
+
+/* ── ① 成交额一年分位 ── */
+const TP = DATA.turnover_pct;
+$('tp-today').textContent = TP.today.toLocaleString() + ' 亿元';
+$('tp-pct').textContent = TP.percentile + '%';
+$('tp-med').textContent = TP.median.toLocaleString();
+$('tp-p90').textContent = TP.p90.toLocaleString();
+$('tp-ma20').textContent = TP.ma20.toLocaleString();
+const badge = $('tp-badge');
+badge.textContent = TP.percentile >= 80 ? '高位放量' : (TP.percentile <= 20 ? '低位缩量' : '中性区间');
+badge.className = 'num ' + (TP.percentile >= 80 ? 'up' : (TP.percentile <= 20 ? 'down' : 'flat'));
+$('tp-note').textContent = `今日成交额处于过去一年 ${TP.percentile <= 20 ? '偏低' : (TP.percentile >= 80 ? '偏高' : '中游')}水平（${TP.percentile}% 分位）：较一年中位数 ${TP.median.toLocaleString()} 亿 ${TP.today > TP.median ? '高' : '低'} ${Math.abs(TP.today - TP.median).toLocaleString()} 亿，较 20 日均值 ${TP.ma20.toLocaleString()} 亿 ${TP.today > TP.ma20 ? '放量' : '缩量'} ${Math.abs(Math.round((TP.today / TP.ma20 - 1) * 100))}%。`;
+
+mk('ch-turnover', {
+  grid:{left:46,right:14,top:14,bottom:20},
+  tooltip:{...TIP, trigger:'axis', formatter: ps => ps.map(p => `${p.name}<br>${p.seriesName} <b>${p.value.toLocaleString()}</b> 亿`).join('<br>')},
+  xAxis:{type:'category',data:TP.hist.map(h=>h[0]),...AX,axisLabel:{...AX.axisLabel,interval:48}},
+  yAxis:{type:'value',name:'亿元',nameTextStyle:{color:'#9b9a97'},...AX},
+  series:[
+    {name:'成交额',type:'line',data:TP.hist.map(h=>h[1]),showSymbol:false,
+     lineStyle:{width:1.2,color:'#9a8f7d'},areaStyle:{color:'rgba(154,143,125,0.14)'}},
+    {name:'中位数',type:'line',data:TP.hist.map(()=>TP.median),showSymbol:false,
+     lineStyle:{width:1,color:'#9b9a97',type:'dashed'},tooltip:{show:false}},
+    {name:'今日',type:'scatter',data:[[TP.hist.length-1, TP.today]],symbolSize:7,
+     itemStyle:{color:'#d44c47'},tooltip:{formatter:() => `10/09 成交额 <b>${TP.today.toLocaleString()}</b> 亿（${TP.percentile}% 分位）`}}
+  ]
+});
+
+/* 近5日热力矩阵已移除(2026-12-09): sw_heat_5d数据保留·连续净流入/流出卡保留 */
+const rowHTML = c => `<div class="row"><span class="nm">${c.name}</span><span class="dots ${c.streak>0?'up':'down'}">${c.streak>0?'●'.repeat(c.streak):'○'.repeat(-c.streak)}</span><span class="val ${c.d1>=0?'up':'down'}">${sgn(c.d1)}${fmt(c.d1,1)}</span><span class="sub">3日 ${sgn(c.d3)}${fmt(c.d3,1)} · 5日 ${sgn(c.d5)}${fmt(c.d5,1)}</span></div>`;
+$('ths-in').innerHTML = DATA.ths_cont.filter(c => c.streak >= 2).sort((a,b)=>b.d3-a.d3).slice(0,8).map(rowHTML).join('') || '<div style="color:#999;font-size:12px;padding:8px 2px">当日无连续净流入行业（5日均值≥2亿口径·全线转弱日）</div>';
+$('ths-out').innerHTML = DATA.ths_cont.filter(c => c.streak <= -2).sort((a,b)=>a.d3-b.d3).slice(0,8).map(rowHTML).join('') || '<div style="color:#999;font-size:12px;padding:8px 2px">当日无连续净流出行业</div>';
+
+/* ── ⑧ 涨停池 / 两融 / ETF ── */
+const LP = DATA.limit_pool;
+const zc = (n, sub) => `<div class="card"><div class="k"><span>${sub}</span></div><div class="v num">${n}</div></div>`;
+$('zt-cards').innerHTML =
+  `<div class="card"><div class="k"><span>涨停家数</span></div><div class="v num up">${LP.zt_count}</div><div class="mini">真实涨停（交易所口径）</div></div>` +
+  `<div class="card"><div class="k"><span>跌停家数</span></div><div class="v num down">${LP.dt_count}</div><div class="mini">${LP.dt_names.slice(0,4).join('、')}${LP.dt_names.length>4?' 等':''}</div></div>` +
+  `<div class="card"><div class="k"><span>最高连板</span></div><div class="v num">${LP.max_lb}<span style="font-size:14px;color:var(--ink3)"> 板</span></div><div class="mini">${LP.max_lb_stock} · 空间板</div></div>` +
+  `<div class="card"><div class="k"><span>炸板反复</span></div><div class="v num">${LP.zhaban_touched != null ? LP.zhaban_touched : '—'}<span style="font-size:14px;color:var(--ink3)"> 家</span></div><div class="mini">盘中开板 ${LP.zhaban_total != null ? LP.zhaban_total : '—'} 次</div></div>`;
+
+const lbEntries = Object.entries(LP.lb_dist).sort((a,b)=>b[0]-a[0]);
+$('lb-ladder').innerHTML = lbEntries.map(([k,v]) =>
+  `<div class="lb-item"><div class="n ${k==LP.max_lb?'up':''}">${k}板</div><div class="t">${v} 家</div></div>`).join('') +
+  `<div class="lb-item"><div class="n" style="font-size:14px;line-height:26px">首板</div><div class="t">${LP.zt_count - Object.values(LP.lb_dist).reduce((a,b)=>a+b,0)} 家</div></div>`;
+
+$('zt-ind-chips').innerHTML = '涨停行业分布：' + Object.entries(LP.zt_industry_top).map(([k,v]) =>
+  `<span class="chip" style="margin:2px 4px 2px 0;display:inline-block">${k} ${v}</span>`).join('');
+
+$('seal-stats').innerHTML = [
+  `<div class="row"><span class="nm">早盘封板（10:30 前）</span><span class="val">${LP.seal_early != null ? LP.seal_early+' 家' : '未取得'}</span><span class="sub">${LP.seal_early != null ? '占 '+Math.round(LP.seal_early/LP.zt_count*100)+'%' : '数据源缺失'}</span></div>`,
+  `<div class="row"><span class="nm">午后封板（13:00 后）</span><span class="val">${LP.seal_afternoon != null ? LP.seal_afternoon+' 家' : '未取得'}</span><span class="sub">${LP.seal_afternoon != null ? '占 '+Math.round(LP.seal_afternoon/LP.zt_count*100)+'%' : '数据源缺失'}</span></div>`,
+  `<div class="row"><span class="nm">封板后炸板复封</span><span class="val">${LP.zhaban_touched != null ? LP.zhaban_touched+' 家' : '未取得'}</span><span class="sub">${LP.zhaban_total != null ? '共 '+LP.zhaban_total+' 次' : '数据源缺失'}</span></div>`,
+  `<div class="row"><span class="nm">跌停名单</span><span class="val">${LP.dt_count} 家</span><span class="sub">${LP.dt_names.join('、')||'—'}</span></div>`
+].join('');
+
+const MG = DATA.margin;
+mk('ch-margin', {
+  grid:{left:52,right:14,top:14,bottom:22},
+  tooltip:{...TIP, trigger:'axis', formatter: ps => ps.map(p => `${p.seriesName} <b>${p.value.toLocaleString()}</b> 亿`).join('<br>')},
+  legend:{top:0,textStyle:{color:'#787774',fontSize:11},itemWidth:14,itemHeight:8},
+  xAxis:{type:'category',data:MG.series.map(s=>s.date),...AX},
+  yAxis:{type:'value',...AX,min:v=>Math.floor(v.min*0.98)},
+  series:[
+    {name:'沪市',type:'bar',stack:'m',barWidth:26,data:MG.series.map(s=>s.sse),itemStyle:{color:'#c8b89a',opacity:.85}},
+    {name:'深市',type:'bar',stack:'m',data:MG.series.map(s=>s.szse),itemStyle:{color:'#9a8f7d',opacity:.85}},
+    {name:'合计',type:'line',data:MG.series.map(s=>s.total),lineStyle:{width:2,color:'#37352f'},itemStyle:{color:'#37352f'},symbolSize:5}
+  ]
+});
+$('mg-note').innerHTML = `最新合计约 ${(MG.today_total/1e4).toFixed(2)} 万亿（${MG.note}）；${MG.delta != null ? '较上一完整交易日' + (MG.delta >= 0 ? '增加 ' : '减少 ') + Math.abs(MG.delta).toLocaleString() + ' 亿' : ''}。`; // 2026-10-29修复: margin.note含<b>标签, textContent会显示为字面文本
+
+$('etf-list').innerHTML = DATA.etf_top.map(e =>
+  `<div class="row"><span class="nm">${e.name}</span><span class="val ${e.pct>=0?'up':'down'}">${sgn(e.pct)}${fmt(e.pct)}%</span><span class="sub">${e.amt} 亿</span></div>`).join('');
+
+/* 2026-12-08排版优化: 长文本①②③序号自动分行 */
+if (DATA.market && DATA.market.narrative) $('desc-market').innerHTML = fmtPara(DATA.market.narrative);
+if (DATA.industries_note) $("desc-indflow2").innerHTML = fmtPara(DATA.industries_note); // 2026-11-17修复: industries_note含<b>标签, textContent字面显示(VLM实锤)
+if (DATA.citics_note) $('desc-citics').innerHTML = DATA.citics_note; // 2026-11-17修复: 同类预防(富文本note统一innerHTML)
+if (DATA.margin && DATA.margin.note) $('desc-margin').innerHTML = fmtPara(DATA.margin.note); // 2026-11-03修复: note含<b>标签, textContent字面显示
+if (DATA.broad_range) $('broad-range-hint').textContent = DATA.broad_range + ' · 起点=100（各指数首日归一，仅比形状）';
+if (DATA.turnover_note) { const el = document.getElementById('turnover-note'); if (el) el.innerHTML = DATA.turnover_note; } // 2026-11-17修复: 同类预防(富文本note统一innerHTML)
+
+/* ═══════════ ④ 北向卡动态 ═══════════ */
+const NB2 = DATA.northbound || {};
+if (NB2.today_amount != null) {
+  const amtEl = $('nb-amt'); if (amtEl) amtEl.innerHTML = `${NB2.today_amount.toLocaleString()} <span style="font-size:13px;color:var(--ink3)">亿元</span>`;
+  const subEl = $('nb-sub'); if (subEl) subEl.innerHTML = `占全A总成交 <b>${NB2.today_ratio}%</b>`;
+}
+
+/* ═══════════ ⑥ 昨日研判复核 ═══════════ */
+/* ═══════════ ⑧-ext 外部基准分位区（2026-11-21新增·P2-6阈值历史化） ═══════════ */
+(function(){
+  const XB = DATA.ext_benchmarks;
+  if (!XB) { ['xb-pct-cards','xb-basis','xb-etf2'].forEach(id=>{const el=$(id); if(el) el.closest('div.card,div.cards,div.flow-grid').style.display='none';}); return; }
+  const pc = (p, inv) => {  // 分位→颜色：极端才显色
+    if (p == null) return 'var(--ink3)';
+    const extreme = inv ? (100 - p) : p;
+    if (extreme >= 90) return 'var(--down)';
+    if (extreme <= 10) return 'var(--up)';
+    return 'var(--ink2)';
+  };
+  // 1) 四张分位卡
+  const LS = XB.limit_stats, MB = XB.margin_percentile;
+  let h = '';
+  if (LS) {
+    h += `<div class="card"><div class="k"><span>涨停家数·5年分位</span></div><div class="v num" style="color:${pc(LS.limit_up.rank_pct)}">${LS.limit_up.today}<span style="font-size:14px;color:var(--ink3)"> 家</span></div><div class="mini">分位 <b>${LS.limit_up.rank_pct}%</b> · 5年中位 ${LS.limit_up.median} 家 · ${LS.limit_up.n}日序列</div></div>`;
+    h += `<div class="card"><div class="k"><span>跌停家数·5年分位</span></div><div class="v num" style="color:${pc(LS.limit_down.rank_pct, true)}">${LS.limit_down.today}<span style="font-size:14px;color:var(--ink3)"> 家</span></div><div class="mini">分位 <b>${LS.limit_down.rank_pct}%</b>（越高越极端） · 5年中位 ${LS.limit_down.median} 家</div></div>`;
+  }
+  if (MB) {
+    h += `<div class="card"><div class="k"><span>融资余额·序列分位</span></div><div class="v num">${MB.today}<span style="font-size:14px;color:var(--ink3)"> 亿</span></div><div class="mini">分位 <b>${MB.rank_pct}%</b> · 区间 ${MB.min}~${MB.max} 亿 · 近${MB.n}日</div></div>`;
+  }
+  h += `<div class="card"><div class="k"><span>涨跌停分位剪刀差</span></div><div class="v num">${(LS ? LS.limit_down.rank_pct - LS.limit_up.rank_pct : '—').toFixed ? (LS.limit_down.rank_pct - LS.limit_up.rank_pct).toFixed(1) : '—'}<span style="font-size:14px;color:var(--ink3)"> pct</span></div><div class="mini">跌停分位−涨停分位（>80=情绪历史级冰点）${XB.limit_stats ? ' · 当前' + (LS.limit_down.rank_pct - LS.limit_up.rank_pct > 80 ? '<b style="color:var(--down)">历史级冰点区</b>' : (LS.limit_down.rank_pct - LS.limit_up.rank_pct > 50 ? '偏冷' : '常态区间')) : ''}</div></div>`;
+  $('xb-pct-cards').innerHTML = h;
+  // 2) 期指贴水表
+  const B = XB.futures_basis;
+  if (B) {
+    const row = (nm, v) => `<tr><td>${nm}${v.contract ? `<span style="color:var(--ink3);font-size:11px"> ${v.contract}</span>` : ''}</td><td class="num"><b style="color:${v.today >= 0 ? 'var(--down)' : 'var(--up)'}">${v.today}%</b></td><td class="num">${v.rank_pct}%</td><td class="num">${v.median == null ? '—' : v.median + '%'}</td></tr>`;
+    $('xb-basis').innerHTML = `<table><tr><th>指数</th><th>年化贴水</th><th>260日分位</th><th>中位</th></tr>` +
+      ['IH','IF','IC','IM'].filter(k=>B[k]).map(k => row(k === 'IH' ? '上证50' : k === 'IF' ? '沪深300' : k === 'IC' ? '中证500' : '中证1000', B[k])).join('') + `</table>`;
+    $('xb-basis-note').innerHTML = B.note + ' · 贴水极端走高=对冲需求放量（空头套保压力）';
+  } else { const el = $('xb-basis'); if (el) el.closest('div.card').style.display = 'none'; }
+  // 3) 汪汪队双口径
+  const EO = XB.etf_official, TR = DATA.etf_note ? null : null;
+  if (EO) {
+    const own = (DATA.etf_tracker_core != null) ? DATA.etf_tracker_core : null;  // 兼容：自建值在etf_note叙述中
+    let rows = '';
+    EO.top.forEach(t => {
+      rows += `<tr><td>${t.name}</td><td class="num"><b style="color:${t.net != null ? (t.net >= 0 ? 'var(--up)' : 'var(--down)') : 'var(--ink3)'}">${t.net != null ? (t.net >= 0 ? '+' : '') + t.net : '—'}</b></td><td class="num">${t.tail_ratio != null ? (t.tail_ratio * 100).toFixed(0) + '%' : '—'}</td><td class="num">${t.ratio != null ? t.ratio + 'x' : '—'}</td></tr>`; // 2026-11-26修复: net=null时输出'—'(此前裸露'null'·VLM审计实锤)·2026-11-23修复: 负值原固定输出"+-x"
+    });
+    $('xb-etf2').innerHTML = `<table><tr><th>官方口径·TOP申购</th><th>净额(亿)</th><th>尾盘占比</th><th>放量</th></tr>${rows}</table>`;
+    $('xb-etf2-note').innerHTML = `<b>官方披露口径：${EO.official_trade_date} 单日净申购 ${EO.official_net_yi} 亿</b>${EO.coverage ? '（'+EO.coverage+'）' : ''}（放量 ${EO.ratio}x${EO.summary_site_net_yi != null ? '·站方summary字段 '+EO.summary_site_net_yi+'亿为非加和口径' : ''}）· <span style="color:var(--ink3)">${EO.note}</span>`;
+  } else { const el = $('xb-etf2'); if (el) el.closest('div.card').style.display = 'none'; }
+})();
+
+/* ═══════════ ⑥ 昨日研判复核（原） ═══════════ */
+const YR = DATA.yesterday_review;
+if (YR) {
+  const st = s => s.includes('✓') ? 'var(--up)' : (s.includes('✗') ? 'var(--down)' : 'var(--ink3)');
+  $('yr-box').innerHTML = `
+    <div class="sig-box" style="border-left-color:var(--ink3)">
+      <div class="sb-t">📋 ${YR.title} —— ${YR.source}</div>
+      <div class="sb-b">
+        ${YR.items.map(it => `<div style="margin:4px 0"><b style="color:${st(it.status)}">[${it.status}]</b> ${it.cond} —— ${it.evidence}</div>`).join('')}
+        <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)"><b>综合判定：</b>${YR.verdict}</div>
+        ${YR.other_checks ? `<div style="margin-top:8px;color:var(--ink2);font-size:12.5px">${YR.other_checks.map(oc => `<div style="margin:3px 0">· ${oc.item}：${oc.result}</div>`).join('')}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+/* ═══════════ ⑦ 配置研判（数据驱动） ═══════════ */
+const CL = DATA.calls || {};
+const TAGCLS = {'确认': 'over', '升级': 'over', '持有': 'watch', '试探': 'watch', '观察': 'watch', '减配': 'reduce'};
+const TAGTXT = {'确认': '确认 · CONFIRM', '升级': '升级 · UPGRADE', '持有': '持有 · HOLD', '试探': '试探 · PROBE', '观察': '观察 · WATCH', '减配': '减配 · REDUCE'};
+if (CL.cards) {
+  $('call-cards').innerHTML = CL.cards.map(c => `
+    <div class="call-card">
+      <span class="cc-tag ${TAGCLS[c.tag] || 'watch'}">${TAGTXT[c.tag] || c.tag}</span>
+      <div class="cc-t">${c.t}</div>
+      <div class="cc-b">${c.b}</div>
+      <div class="cc-e">${c.e}</div>
+    </div>`).join('');
+}
+if (CL.sig) { $('calls-sig-t').textContent = CL.sig.t; $('calls-sig-b').innerHTML = fmtPara(CL.sig.b); }
+if (CL.participant_impact) { $('calls-pi-t').textContent = CL.participant_impact.t; $('calls-pi-b').innerHTML = fmtPara(CL.participant_impact.b); }
+
+/* ═══════════ ⑪ 参与者行为画像 ═══════════ */
+const PS = DATA.participants;
+if (PS && PS.cards) {
+  $('part-cards').innerHTML = PS.cards.map(p => `
+    <div class="card">
+      <div class="k"><span>${p.name}</span><span style="font-size:11px;color:var(--ink3)">${p.role}</span></div>
+      <div style="font-size:13.5px;font-weight:600;margin:6px 0;color:var(--ink)">${p.state}</div>
+      <div style="font-size:11.5px;color:var(--ink2);line-height:1.7">${p.metrics.map(m => `${m[0]}：${m[1]}`).join('<br>')}</div>
+      <div style="font-size:11.5px;color:var(--ink3);margin-top:8px;line-height:1.7">${p.note}</div>
+    </div>`).join('');
+  if (PS.conclusion) { $('part-concl-t').textContent = '主导权排序与当日本质'; $('part-concl-b').innerHTML = fmtPara(PS.conclusion); }
+}
+
+console.log('dashboard rendered');
+</script>
+</body>
+</html>

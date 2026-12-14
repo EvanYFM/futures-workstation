@@ -1,45 +1,54 @@
 # A股仪表盘 · 数据获取全流程 Handoff
 
 > **用途**：交付/协作/断点续跑的完整操作手册。面向任何接手此管线的 agent 或人类协作者。
-> **维护**：主 agent（游星）· 工作区 `/home/z/my-project/reports/`（本地操作手册 RUNBOOK.md 是本文档的姊妹篇，本文件同步精简版到仓库）
-> **调度**：交易日 19:00（Asia/Shanghai）定时任务
+> **维护**：WorkBuddy 本地工作区 `C:\Users\29266\WorkBuddy\已有网站优化\a-share-reports\`（原 `/home/z/my-project/reports/` 的恢复版）；**稳定脚本已镜像到本仓 [`a-share/pipeline/`](../a-share/pipeline/)**，供审计与复现
+> **调度**：交易日 19:00 启动（Asia/Shanghai）；目标 20:30 前完成发布，21:30 为宽限上限
+> **运行日志**：每次运行的阶段耗时、数据源状态、重试与降级记录写入 [`a-share/data/runs/`](../a-share/data/runs/)
 > **线上**：https://evanyfm.github.io/futures-workstation/ （主站「A股仪表盘」标签页，iframe 嵌 `/a-share/` 子站）
-> 最近重大变更：2026-10-16 大小单降级源（见 §5）
+> 最近重大变更：2026-12-14 脚本入库 + 结构化运行日志 + SLA 澄清（回应 W51 巡检 FW-003）；2026-12-11 原执行环境丢失后全量重建（见 §8 变更记录）
 
 ---
 
 ## 1. 产出物与目录结构
 
 ```
-reports/                              # 主工作区（本地，不入公开仓）
+reports/                              # 主工作区（本地，不入公开仓；Windows 为 a-share-reports/）
 ├── RUNBOOK.md                        # 运行手册（本文档的本地完整版）
+├── AGENTS.md                         # 现役执行清单（9步 + Windows 适配 + 口径纪律）
 ├── collect_data.py                   # 机器数据采集（12类源）
 ├── collect_participants.py           # 参与者序列采集（红利/2000/美债/汇率/两融）
-├── fetch_fund_flow_web.py            # 东财网页版资金流降级源(2026-10-17新增)
+├── collect_wangwang.py               # 汪汪队份额差分（依赖 data/participants/wangwang_shares.csv）
+├── fetch_external_benchmarks.py      # 三站外部基准（涨跌停5年分位/期指贴水/ETF官方）
+├── fetch_fund_flow_ak.py             # 资金流兜底（akshare 东财大盘资金流·替代 page_reader 链）
 ├── calc_<date>.py                    # 当日机械计算 → _calc.json
-├── assemble_<date>.py                # 组装快照 → dashboard_data.json
+├── assemble_<date>.py                # 组装骨架 → _assembled_skeleton.json
+├── assemble2_<date>.py               # 叙述层 → dashboard_data.json
+├── patch_daily.py                    # 参数化补丁：ext_benchmarks 注入 + 结构断言（缺失必须=0）
 ├── build_dashboard.py                # 生成独立HTML(内联echarts, 自包含)
-├── verify.js                         # playwright验收(charts=8/无JS错)
+├── verify_daily.py                   # 交付门禁（deep_keys=0/无NaN/占位符残留=0），替代 verify.js
 ├── station_update.py                 # 快照站入库(a-share/data/snapshots/)
-├── push_ashare.sh                    # 部署GitHub Pages(含rebase/token)
+├── tools/publish_snapshot.py         # 发布（写快照+索引；git push 由 gh 凭据完成）
 ├── data/daily/<YYYYMMDD>/            # 当日原始数据+快照
 ├── data/participants/participant_series.json  # 参与者时序(滚动90日)
-└── data/shot_sec*.png                # verify.js分段截图(VLM审查用)
+└── data/runs/<YYYYMMDD>.json         # 结构化运行日志（阶段耗时/源状态/重试/降级/SLA）
 ```
 
-## 2. 流程总览（9步）
+**仓库镜像**：上述稳定脚本已复制到本仓 [`a-share/pipeline/`](../a-share/pipeline/)（含 `dashboard_template.html` 与 12-11 四件套样本），供审计者在不接触生产工作区的情况下复核逻辑与口径；`a-share/data/runs/` 为公开运行日志。日更脚本 `calc/assemble/assemble2` 因每日重写叙事，仓库内仅保留最近样本。
+
+## 2. 流程总览（10 步）
 
 | # | 步骤 | 命令 | 要点 |
 |---|------|------|------|
 | 1 | 交易日判断 | `ak.stock_zh_index_spot_sina()` 昨收 vs 前日快照 | 休市→静默退出不发送 |
-| 2 | 机器采集 | `collect_data.py <date>` | **必须 nohup 后台跑**（见 §6 挂起问题） |
+| 2 | 机器采集 | `collect_data.py <date>` | 后台跑并落日志（Windows 用 `run_in_background`，Linux 用 nohup） |
 | 3 | 参与者采集 | `collect_participants.py <date>` | stdout 摘要 JSON，null 须排查 |
-| 4 | web 补源 | web_search + page_reader | 证券时报资金表(18:30后)/东财北向/当日收评 |
+| 4 | web 补源 | web_search（数据宝/北向/收评） | 证券时报资金表(18:30后)/东财北向/当日收评 |
 | 5 | 机械计算 | `calc_<date>.py` | 前日脚本为模板，核对降级路径 |
-| 6 | 快照组装 | `assemble_<date>.py` | **deep_keys 对比前日快照防漏字段** |
-| 7 | 构建验证 | `build_dashboard.py` + `verify.js` + VLM 看截图 | charts=8 / 无JS错 / 无空白模块 |
-| 8 | 快照站入库 | `station_update.py <date>` | 更新 snapshots/ + dashboard-meta.json |
-| 9 | 部署推送 | `bash push_ashare.sh` | **push 前自动 pull --rebase**（远端常有并行提交） |
+| 6 | 快照组装 | `assemble_<date>.py` + `assemble2_<date>.py` | **deep_keys 对比前日快照防漏字段** |
+| 7 | 补丁与构建 | `patch_daily.py <date>` + `build_dashboard.py <date>` | ext_benchmarks 注入；结构断言=0 才继续 |
+| 8 | 交付门禁 | `verify_daily.py <date> --html` | **必须 PASS**：deep_keys=0 / 无 NaN / 占位符残留=0（不做视觉验收） |
+| 9 | 入库与部署 | `station_update.py` → `tools/publish_snapshot.py` → git | **push 前 `git fetch && reset --hard origin/main`**；gh 凭据推送 |
+| 10 | 运行日志 | `tools/write_run.py <date> --stage … --finish` | 阶段耗时/源状态/重试/降级 → `a-share/data/runs/` |
 
 最后 `send_file` 发独立 HTML + 3-5 条核心结论（资金主线/行业轮动/风格/情绪/参与者动向）+ 线上地址。
 
@@ -75,7 +84,7 @@ reports/                              # 主工作区（本地，不入公开仓�
 
 | 数据 | 正常源 | 当前状态 | 降级方案 |
 |------|--------|----------|----------|
-| 主力净额 | 东财 push2delay | **API 对采集环境 403（10-14 起）** | ①数据宝文章口径(主力) ②东财网页版 dpzjlx.html（`fetch_fund_flow_web.py`，page_reader 渲染，**含全部大小单拆分**） ③腾讯个股汇总（交叉校验） |
+| 主力净额 | 东财 push2delay | **对本机间歇可达（WAF tarpit，10 分钟内可一成一败）** | ①数据宝文章口径（主力，首选）②`fetch_fund_flow_ak.py`：akshare `stock_market_fund_flow`（东财 datacenter 同源·今日五档+12日序列，3 次重试）③腾讯个股汇总兜底（写 `degraded=true`）·page_reader 版 `fetch_fund_flow_web.py` 仅留档不再执行 |
 | 大小单拆分 | 东财 push2his daykline | 同上 403 | `fetch_fund_flow_web.py` → fund_flow_web.json（117日历史+当日分布，与东财App同源） |
 | 五风格当日点 | kp_data.js | 更新时间不定（常晚于19点） | 申万风格代理：金融→银行 / 稳定→低PB / 消费→食品饮料 / 周期→中PE / 成长→高PE，**次日复核官方值** |
 | THS 接口 | 同花顺 | 偶发挂起（连接死等） | 子进程隔离重试（见 §6） |
@@ -91,6 +100,9 @@ reports/                              # 主工作区（本地，不入公开仓�
 4. **git 推送**：token 内嵌 remote URL（extraHeader 认证已失效）；push 前必须 `git pull --rebase origin main`（远端有用户本地工作流并行提交）。
 5. **会话 504 中断**：长任务后台化 + 日志文件回读，用户以「继续」恢复，无状态损失。
 6. **sw_hist_31 偶有日洞**（如缺 10-15）：行业热力计算时若 hist 已含当日，需用 spot(昨收=前收) 覆盖当日列，否则末列为跨2日涨幅（2026-10-16 已修）。**存量 bug 警示：2026-10-15 及更早的「5日热力」模块 dates 实为9月末+当日拼凑，历史数据使用时注意**。
+7. **Windows 无 `multiprocessing.fork`**：原 7b 的资金流子进程隔离写法在 Windows 直接抛错；改走 7c（akshare）后绕过，`collect_data.py` 中原 7b 段保留但不再作为路径。
+8. **page_reader 未部署**：`fetch_fund_flow_web.py` 依赖该渲染器，Windows 环境不安装，仅作历史留档。
+9. **东财接口间歇可达**：`push2his` / `push2.eastmoney.com` 会在一小时内多次成功/失败交替（本机实测），任何依赖都必须「重试≤3 + 显式标注降级」，不得把单次成功当作稳定能力。
 
 ## 7. 快照契约要点（deep_keys 校验）
 
@@ -102,9 +114,19 @@ reports/                              # 主工作区（本地，不入公开仓�
 
 ## 8. 验收清单（每次全过才算完成）
 
-- [ ] `verify.js`: charts=8, JS errors none
-- [ ] VLM 分段截图: 无空白/null/溢出
-- [ ] deep_keys: REF有CUR无 = 仅动态键差异
-- [ ] 线上 meta latestDate = 当日, snapshot HTTP 200
+- [ ] `verify_daily.py <date> --html` = PASS（deep_keys 结构性缺失 0 / 数据层无 NaN / HTML 占位符残留 0）
+- [ ] `a-share/data/runs/<date>.json` 已写入：阶段耗时、各源状态与重试次数、降级项、发布 commit 与线上核验时间
+- [ ] 线上 meta `dates[0]` = 当日, `snapshots/<date>.json` HTTP 200 且 JSON 内 date 一致
+- [ ] 判定修正（若有）显式记录：当日判定保留 + T+1 补记单列
+- [ ] 不做事后删除不利条件；不以旧值冒充当日（未重建模块标「本期未更新」）
+
+## 9. 变更记录（可审计）
+
+| 日期 | 变更 | 影响面 |
+|---|---|---|
+| 2026-10-16 | 大小单降级源改为东财网页版 | 资金流口径 |
+| 2026-12-11 | **原执行环境丢失，首期以 tushare+东财池+iFinD 临时重建**（19:27 上线，缺 ext_benchmarks/汪汪队/北向；概念矩阵、THS 连续性、五风格为继承值）。12-13 09:10 用恢复的原四件套全量替换，commit `ba4874d`；中间态持续约 37h41m，逐阶段记录见 [`a-share/data/runs/20261211.json`](../a-share/data/runs/20261211.json) | 当日快照完整性 |
+| 2026-12-13 | 资金流改走 akshare（`fetch_fund_flow_ak.py` + collect_data 7c 兜底 + 腾讯口径二次兜底）；`patch_daily.py` 参数化；`verify_daily.py` 替代 `verify.js`（不做视觉验收） | 采集降级链 / 发布门禁 |
+| 2026-12-14 | 稳定脚本镜像入仓 `a-share/pipeline/`；新增 `tools/write_run.py` 与 `a-share/data/runs/`；任务书澄清「19:00=启动、20:30=目标、21:30=宽限」 | 可审计性 / SLA 语义 |
 - [ ] participants summary 无 null
 - [ ] fund_flow super/big 非 null（若 null 走 §5 降级并标注口径）
