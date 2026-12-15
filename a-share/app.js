@@ -270,19 +270,21 @@ function renderParticipants(P) {
     ]
   });
 
-  /* 2026-12-08归因表折叠改造(用户要求): 当月/进行中行完整展示·历史月份默认缩略100字+展开/收起按钮 */
-  const curYM = (P.as_of || '').replace(/-/g, '').slice(0, 6);
-  const isCur = a => a.period.includes('进行中') || (curYM && a.period.replace(/-/g,'').startsWith(curYM));
-  const foldCell = (html, cur) => {
-    if (cur) return `<td>${html}</td>`;
-    const plain = String(html).replace(/<[^>]+>/g, '');
-    if (plain.length <= 100) return `<td>${html}</td>`;
-    return `<td class="fold-td"><span class="fk-short">${plain.slice(0, 100)}…</span><span class="fk-full" style="display:none">${html}</span><button class="fk-btn" data-open="0">展开全文 ▾</button></td>`;
+  /* 2026-12-15归因表折叠改造(用户要求): 仅当日最新一期(最后一行)完整展示；其余全部行(含当月/进行中/历史月)的解释内容(主导参与者/证据/市场表现)默认缩略前100字+展开/收起按钮 */
+  const attrRows = P.attribution || [];
+  const isLatestRow = (a, i) => i === attrRows.length - 1 || (a.period && a.period === P.as_of);
+  const foldCell = (html, keep, cls) => {
+    const tdCls = cls ? ` class="${cls}"` : '';
+    if (keep) return `<td${tdCls}>${html}</td>`;
+    const plain = String(html == null ? '' : html).replace(/<[^>]+>/g, '');
+    if (plain.length <= 100) return `<td${tdCls}>${html}</td>`;
+    return `<td class="fold-td${cls ? ' ' + cls : ''}"><span class="fk-short">${plain.slice(0, 100)}…</span><span class="fk-full" style="display:none">${html}</span><button class="fk-btn" data-open="0">展开全文 ▾</button></td>`;
   };
   $('attr-table').innerHTML = '<thead><tr><th>时期</th><th>阶段</th><th>主导参与者</th><th>证据</th><th>市场表现</th></tr></thead><tbody>' +
-    P.attribution.map(a => {
-      const cur = isCur(a);
-      return `<tr class="${cur ? '' : 'fk-row'}"><td>${a.period}</td><td>${a.title}</td><td class="aw">${cur ? a.who : (() => { const p = String(a.who).replace(/<[^>]+>/g,''); return p.length <= 60 ? a.who : p.slice(0,60) + '…'; })()}</td>${foldCell(a.evidence, cur)}${foldCell(a.move, cur)}</tr>`;
+    attrRows.map((a, i) => {
+      const keep = isLatestRow(a, i);
+      return `<tr class="${keep ? '' : 'fk-row'}"><td>${a.period}</td><td>${a.title}</td>` +
+        foldCell(a.who, keep, 'aw') + foldCell(a.evidence, keep) + foldCell(a.move, keep) + `</tr>`;
     }).join('') + '</tbody>';
   $('p-concl-b').innerHTML = fmtPara(P.conclusion); // 2026-10-29修复: conclusion含<b>标签, textContent会显示为字面文本·2026-12-08套分行
 }
