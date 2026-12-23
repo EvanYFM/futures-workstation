@@ -856,6 +856,81 @@ function renderOil(O, t) {
   $('oil-gaps').innerHTML = `<b>数据缺口</b>：${(O.gaps || []).map(x => '· ' + x).join('；')}。<br><b>口径</b>：${O.note || ''}`;
 }
 
+/* ══════════ AI 产业链景气跟踪（2026-12-23） ══════════
+   学习《AI年度回顾与展望：从狂欢到算账》框架，只展示可数据化的维度：
+   应用⇄硬件轮动、网安、存储成本代理、五大云厂 TTM Capex/FCF、回撤代理、融资（引用④）。
+   无免费源的维度（ARR/GPU 租金/前瞻 EPS/ROIC−WACC/并网政策）列在 gaps，不造数。 */
+function renderAiValueChain(VC, L, t) {
+  const el = $('ai-value-chain');
+  if (!el) return;
+  if (!VC) { el.innerHTML = ''; return; }
+  const pct = v => (v == null ? '—' : `${sgn(v)}${fmt(v)}%`);
+  const pp = v => (v == null ? '—' : `${sgn(v)}${fmt(v)}pp`);
+  const bnNum = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+  const bn = v => (v == null ? '—' : `$${bnNum(v)}bn`);
+
+  const rot = VC.rotation || {};
+  const hw = rot.hardware || {}, ap = rot.apps || {}, cy = rot.cyber || {};
+  const cost = VC.cost || {}, mu = cost.mu || {}, smh = cost.smh || {};
+  const dd = VC.drawdown || {}, ddo = dd.sox || {}, ddm = dd.smh || {}, ddn = dd.nvda || {};
+  const cap = VC.capex || {}, tot = cap.total || {};
+
+  const cards = `
+    <div class="cards c5">
+      <div class="card"><div class="k"><span>应用 ⇄ 硬件（20日差）</span></div>
+        <div class="v num ${cls(rot.apps_minus_hardware_20)}">${pp(rot.apps_minus_hardware_20)}</div>
+        <div class="s">硬件 5日 ${pct(hw.d5)} / 20日 ${pct(hw.d20)} · 应用 5日 ${pct(ap.d5)} / 20日 ${pct(ap.d20)}</div>
+        <div class="mini">正值 = 应用（云与软件 6 只等权）跑赢硬件（半导体+基建 13 只等权）→「从硬件转向应用」</div></div>
+      <div class="card"><div class="k"><span>网络安全（相对应用）</span></div>
+        <div class="v num ${cls(rot.cyber_minus_apps_20)}">${pp(rot.cyber_minus_apps_20)}</div>
+        <div class="s">网安 5日 ${pct(cy.d5)} / 20日 ${pct(cy.d20)} · RS20 ${pp(cy.rs20)}</div>
+        <div class="mini">${(rot.cyber_members || []).map(x => `${x.ticker} ${pct(x.d20)}`).join(' · ')}</div></div>
+      <div class="card"><div class="k"><span>存储通胀（MU−SMH 20日）</span></div>
+        <div class="v num ${cls(cost.mu_minus_smh_20)}">${pp(cost.mu_minus_smh_20)}</div>
+        <div class="s">MU 5日 ${pct(mu.d5)} / 20日 ${pct(mu.d20)} · SMH 5日 ${pct(smh.d5)} / 20日 ${pct(smh.d20)}</div>
+        <div class="mini">正值 = 存储跑赢半导体：上游议价权与成本压力上升</div></div>
+      <div class="card"><div class="k"><span>云厂 TTM 资本开支</span><span style="font-size:11px;color:var(--ink3)">${cap.as_of || '—'}</span></div>
+        <div class="v num">${tot.capex_bn == null ? '—' : bn(tot.capex_bn)}</div>
+        <div class="s">同比 ${pct(tot.capex_yoy_pct)} · TTM FCF ${bn(tot.fcf_bn)}（较上年 ${tot.fcf_chg_bn == null ? '—' : `${sgn(tot.fcf_chg_bn)}${fmt(tot.fcf_chg_bn, 1)}bn`}）</div>
+        <div class="mini">${tot.n || 0} 家合计${tot.negative_fcf_count ? ` · ${tot.negative_fcf_count} 家 FCF 为负` : ''} · 报告期见下表</div></div>
+      <div class="card"><div class="k"><span>半导体回撤（距52周高）</span></div>
+        <div class="v num ${cls(ddo.dd_pct)}">${pct(ddo.dd_pct)}</div>
+        <div class="s">SOX 高点 ${ddo.high_date ? ddo.high_date.slice(5) : '—'} ${ddo.high == null ? '—' : fmt(ddo.high, 0)} · SMH ${pct(ddm.dd_pct)} · NVDA ${pct(ddn.dd_pct)}</div>
+        <div class="mini">价格回撤代理：无前瞻 EPS 源，分不出「杀估值」还是「杀盈利」</div></div>
+    </div>`;
+
+  const rows = (cap.companies || []).map(c => `<tr>
+    <td>${c.name} <span style="color:var(--ink3)">${c.ticker}</span></td>
+    <td class="num" style="color:var(--ink3)">${c.period || '—'}</td>
+    <td class="num">${bnNum(c.capex_bn)}</td>
+    <td class="num ${cls(c.capex_yoy_pct)}">${c.capex_yoy_pct == null ? '—' : pct(c.capex_yoy_pct)}</td>
+    <td class="num">${bnNum(c.cfo_bn)}</td>
+    <td class="num ${cls(c.fcf_bn)}">${bnNum(c.fcf_bn)}</td>
+    <td class="num ${cls(c.fcf_chg_bn)}">${c.fcf_chg_bn == null ? '—' : `${sgn(c.fcf_chg_bn)}${fmt(c.fcf_chg_bn, 1)}`}</td></tr>`).join('');
+  const totalRow = (cap.companies || []).length ? `<tr>
+    <td><b>合计</b></td><td class="num">—</td>
+    <td class="num"><b>${bnNum(tot.capex_bn)}</b></td>
+    <td class="num ${cls(tot.capex_yoy_pct)}">${tot.capex_yoy_pct == null ? '—' : pct(tot.capex_yoy_pct)}</td>
+    <td class="num"><b>${bnNum(tot.cfo_bn)}</b></td>
+    <td class="num ${cls(tot.fcf_bn)}"><b>${bnNum(tot.fcf_bn)}</b></td>
+    <td class="num ${cls(tot.fcf_chg_bn)}">${tot.fcf_chg_bn == null ? '—' : `${sgn(tot.fcf_chg_bn)}${fmt(tot.fcf_chg_bn, 1)}`}</td></tr>` : '';
+
+  const af = (L && L.ai_funding) || {};
+  const fin = af.stage
+    ? `融资端（见 ④ AI 融资链）：CP 利差 ${af.cp_spread_bp == null ? '—' : `${sgn(af.cp_spread_bp)}${fmt(af.cp_spread_bp)}bp`} · CCC−BB ${af.ccc_bb_bp == null ? '—' : `${fmt(af.ccc_bb_bp, 0)}bp`} · CRWV 60日 ${pct(af.crwv_d60)} · ${af.stage.d ? '④ 已启动' : '④ 未启动'} / ${af.stage.c ? '③ 已到' : '③ 未到'}`
+    : '';
+
+  el.innerHTML = `
+    <h3 class="blk">AI 产业链景气跟踪 <span class="hint">需求/应用 → 成本/存储 → 资本开支 → 估值/回撤 → 融资 · 每日随快照</span></h3>
+    ${cards}
+    ${(cap.companies || []).length ? `<h3 class="blk">云厂资本开支与自由现金流 <span class="hint">五大云厂 · SEC XBRL 10-Q/10-K 单季拆解 → TTM · 单位十亿美元</span></h3>
+    <table class="matrix">
+      <tr><th>公司</th><th>报告期</th><th>TTM Capex</th><th>同比</th><th>TTM CFO</th><th>TTM FCF</th><th>FCF 较上年</th></tr>
+      ${rows}${totalRow}
+    </table>` : '<div class="mini" style="color:var(--ink3);margin:6px 0">云厂资本开支季频数据暂不可用（SEC 抓取失败，见 notes）</div>'}
+    <div class="mini" style="color:var(--ink3);margin:10px 0 2px">${fin}${fin ? '。' : ''}未数据化：${(VC.gaps || []).join('；')}。</div>`;
+}
+
 /* ══════════ 渲染主流程 ══════════ */
 function renderAll(DATA) {
   LAST = DATA;
@@ -1004,6 +1079,8 @@ function renderAll(DATA) {
   const uh = $('ai-unified-hint');
   if (uh) uh.textContent = `共 ${aiStocks.length + pureMag7.length} 只（AI 主线 ${aiStocks.length} 只 + 非主线七巨头 ${pureMag7.length} 只）· 按主题分节，节内按近5日涨跌排序 · ★ 龙头 · RS20 = 近20日相对标普500超额（pp）`;
   $('ai-unified-table').innerHTML = tableHtml;
+  /* AI 产业链景气跟踪（2026-12-23） */
+  renderAiValueChain(DATA.ai_value_chain, DATA.liquidity, t);
 
   /* ④ 美元流动性与风险偏好 */
   renderLiquidity(DATA.liquidity, t, DATA.structure, DATA.etf_ratios);
