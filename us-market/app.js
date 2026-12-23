@@ -965,22 +965,27 @@ function renderAll(DATA) {
     });
   }
 
-  const rowHtml = c => `<tr>
-    <td>${c.name} <span style="color:var(--ink3)">${c.ticker}</span></td>
-    <td class="num">${c.price != null ? c.price.toLocaleString('en-US') : '—'}</td>
-    <td class="num ${cls(c.d1)}">${sgn(c.d1)}${fmt(c.d1)}%</td>
-    <td class="num ${cls(c.d5)}">${sgn(c.d5)}${fmt(c.d5)}%</td>
-    <td class="num ${cls(c.d20)}">${sgn(c.d20)}${fmt(c.d20)}%</td>
-    <td class="num ${cls(c.d60)}">${sgn(c.d60)}${fmt(c.d60)}%</td>
-    <td class="num ${cls(c.rs20)}">${sgn(c.rs20)}${fmt(c.rs20)}</td></tr>`;
-  const head = '<tr><th>名称</th><th>收盘</th><th>1日</th><th>5日</th><th>20日</th><th>60日</th><th>RS20(pp)</th></tr>';
-  $('mag7-table').innerHTML = head + [...ai.mag7].sort((a, b) => (b.d5 ?? -99) - (a.d5 ?? -99)).map(rowHtml).join('');
+  /* 七巨头 + AI 主线合并表（2026-12-23 用户要求）：NVDA/MSFT 同时属两边，
+     原先两张表里各出现一次。按 ticker 去重，主线列标多重身份（AI 主线排前）。
+     「19 只」是写死在 HTML 的旧文案，改为按实际行数动态生成。 */
   const themeNameOf = { semis: 'AI半导体', cloud: 'AI云与软件', infra: 'AI基建与电力' };
-  $('ai-table').innerHTML =
-    '<tr><th>名称</th><th>主线</th><th>1日</th><th>5日</th><th>20日</th><th>60日</th><th>RS20(pp)</th></tr>' +
-    [...ai.stocks].sort((a, b) => (b.d5 ?? -99) - (a.d5 ?? -99)).map(c => `<tr>
+  const merged = new Map();
+  ai.mag7.forEach(c => merged.set(c.ticker, { ...c, tags: ['七巨头'] }));
+  ai.stocks.forEach(c => {
+    const tag = themeNameOf[c.theme] || c.theme;
+    const hit = merged.get(c.ticker);
+    if (hit) hit.tags.push(tag);
+    else merged.set(c.ticker, { ...c, tags: [tag] });
+  });
+  const unified = [...merged.values()].sort((a, b) => (b.d5 ?? -99) - (a.d5 ?? -99));
+  const uh = $('ai-unified-hint');
+  if (uh) uh.textContent = `${unified.length} 只（七巨头 ${ai.mag7.length} + AI 主线 ${ai.stocks.length}，已去重）· 按近5日涨跌排序 · RS20 = 近20日相对标普500超额（pp）`;
+  $('ai-unified-table').innerHTML =
+    '<tr><th>名称</th><th>主线</th><th>收盘</th><th>1日</th><th>5日</th><th>20日</th><th>60日</th><th>RS20(pp)</th></tr>' +
+    unified.map(c => `<tr>
       <td>${c.name} <span style="color:var(--ink3)">${c.ticker}</span></td>
-      <td><span class="theme-tag">${themeNameOf[c.theme] || c.theme}</span></td>
+      <td>${[...c.tags].sort((x, y) => (x === '七巨头') - (y === '七巨头')).map(x => `<span class="theme-tag">${x}</span>`).join(' ')}</td>
+      <td class="num">${c.price != null ? c.price.toLocaleString('en-US') : '—'}</td>
       <td class="num ${cls(c.d1)}">${sgn(c.d1)}${fmt(c.d1)}%</td>
       <td class="num ${cls(c.d5)}">${sgn(c.d5)}${fmt(c.d5)}%</td>
       <td class="num ${cls(c.d20)}">${sgn(c.d20)}${fmt(c.d20)}%</td>
