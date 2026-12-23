@@ -965,32 +965,45 @@ function renderAll(DATA) {
     });
   }
 
-  /* 七巨头 + AI 主线合并表（2026-12-23 用户要求）：NVDA/MSFT 同时属两边，
-     原先两张表里各出现一次。按 ticker 去重，主线列标多重身份（AI 主线排前）。
-     「19 只」是写死在 HTML 的旧文案，改为按实际行数动态生成。 */
+  /* 七巨头 + AI 主线分节表（2026-12-23 用户要求）：
+     12-04 曾精简为每主题 1 只龙头，但龙头不代表主题（12-22 半导体等权 20日 +4.72%，
+     唯一展示的 NVDA 却 −18.25%）。恢复全部成员，按主题分四节，节头带主题等权读数；
+     NVDA/MSFT 同时属七巨头，只在 AI 节出现一次并加「七巨头」标签。 */
   const themeNameOf = { semis: 'AI半导体', cloud: 'AI云与软件', infra: 'AI基建与电力' };
-  const merged = new Map();
-  ai.mag7.forEach(c => merged.set(c.ticker, { ...c, tags: ['七巨头'] }));
-  ai.stocks.forEach(c => {
-    const tag = themeNameOf[c.theme] || c.theme;
-    const hit = merged.get(c.ticker);
-    if (hit) hit.tags.push(tag);
-    else merged.set(c.ticker, { ...c, tags: [tag] });
-  });
-  const unified = [...merged.values()].sort((a, b) => (b.d5 ?? -99) - (a.d5 ?? -99));
-  const uh = $('ai-unified-hint');
-  if (uh) uh.textContent = `${unified.length} 只（七巨头 ${ai.mag7.length} + AI 主线 ${ai.stocks.length}，已去重）· 按近5日涨跌排序 · RS20 = 近20日相对标普500超额（pp）`;
-  $('ai-unified-table').innerHTML =
-    '<tr><th>名称</th><th>主线</th><th>收盘</th><th>1日</th><th>5日</th><th>20日</th><th>60日</th><th>RS20(pp)</th></tr>' +
-    unified.map(c => `<tr>
-      <td>${c.name} <span style="color:var(--ink3)">${c.ticker}</span></td>
-      <td>${[...c.tags].sort((x, y) => (x === '七巨头') - (y === '七巨头')).map(x => `<span class="theme-tag">${x}</span>`).join(' ')}</td>
+  const themeByKey = new Map((ai.themes || []).map(x => [x.key, x]));
+  const aiStocks = ai.stocks || [];
+  const aiTickers = new Set(aiStocks.map(c => c.ticker));
+  const mag7Tickers = new Set((ai.mag7 || []).map(c => c.ticker));
+  const byD5 = (a, b) => (b.d5 ?? -99) - (a.d5 ?? -99);
+  const rowOf = c => `<tr>
+      <td>${c.lead ? '<span style="color:var(--ink3)">★ </span>' : ''}${c.name} <span style="color:var(--ink3)">${c.ticker}</span></td>
+      <td style="text-align:left">${[c.lead ? '龙头' : '', mag7Tickers.has(c.ticker) ? '七巨头' : ''].filter(Boolean).map(x => `<span class="theme-tag">${x}</span>`).join(' ') || '<span style="color:var(--ink3)">—</span>'}</td>
       <td class="num">${c.price != null ? c.price.toLocaleString('en-US') : '—'}</td>
       <td class="num ${cls(c.d1)}">${sgn(c.d1)}${fmt(c.d1)}%</td>
       <td class="num ${cls(c.d5)}">${sgn(c.d5)}${fmt(c.d5)}%</td>
       <td class="num ${cls(c.d20)}">${sgn(c.d20)}${fmt(c.d20)}%</td>
       <td class="num ${cls(c.d60)}">${sgn(c.d60)}${fmt(c.d60)}%</td>
-      <td class="num ${cls(c.rs20)}">${sgn(c.rs20)}${fmt(c.rs20)}</td></tr>`).join('');
+      <td class="num ${cls(c.rs20)}">${sgn(c.rs20)}${fmt(c.rs20)}</td></tr>`;
+  const grpOf = (name, hint) => `<tr class="ai-grp"><td colspan="8"><b>${name}</b><span class="hint">${hint}</span></td></tr>`;
+  const themeKeys = Object.keys(themeNameOf).filter(k => aiStocks.some(c => c.theme === k))
+    .concat([...new Set(aiStocks.map(c => c.theme))].filter(k => !(k in themeNameOf)));
+  let tableHtml = '<tr><th>名称</th><th style="text-align:left">标签</th><th>收盘</th><th>1日</th><th>5日</th><th>20日</th><th>60日</th><th>RS20(pp)</th></tr>';
+  themeKeys.forEach(k => {
+    const th2 = themeByKey.get(k) || {};
+    const rows = aiStocks.filter(c => c.theme === k).sort(byD5);
+    const meta = th2.d5 != null
+      ? `等权 5日 ${sgn(th2.d5)}${fmt(th2.d5)}% · 20日 ${sgn(th2.d20)}${fmt(th2.d20)}% · 20日上涨 ${th2.up20_count}/${th2.member_count} · 展示 ${rows.length}/${th2.member_count} 只`
+      : `展示 ${rows.length} 只`;
+    tableHtml += grpOf(th2.name || themeNameOf[k] || k, meta) + rows.map(rowOf).join('');
+  });
+  const pureMag7 = (ai.mag7 || []).filter(c => !aiTickers.has(c.ticker)).sort(byD5);
+  if (pureMag7.length) {
+    tableHtml += grpOf('七巨头（非 AI 主线）', `${pureMag7.length} 只 · 不属于三条 AI 主线`)
+      + pureMag7.map(c => rowOf({ ...c, lead: false })).join('');
+  }
+  const uh = $('ai-unified-hint');
+  if (uh) uh.textContent = `共 ${aiStocks.length + pureMag7.length} 只（AI 主线 ${aiStocks.length} 只 + 非主线七巨头 ${pureMag7.length} 只）· 按主题分节，节内按近5日涨跌排序 · ★ 龙头 · RS20 = 近20日相对标普500超额（pp）`;
+  $('ai-unified-table').innerHTML = tableHtml;
 
   /* ④ 美元流动性与风险偏好 */
   renderLiquidity(DATA.liquidity, t, DATA.structure, DATA.etf_ratios);
