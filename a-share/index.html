@@ -209,6 +209,34 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 .dbtn-pri{background:var(--ink);color:#fff;border-color:var(--ink)}
 .dsel{border:1px solid var(--line2);border-radius:6px;padding:6px 10px;font-size:13.5px;font-family:inherit;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
 .dbstat{font-size:12px;color:var(--ink3);margin-left:auto}
+
+/* B 组补充（2026-12-23）：状态色对齐、长证据折叠、四条件与昨日复核版式 */
+.p-state.pos{background:var(--upbg);color:var(--up);border:1px solid rgba(212,76,71,.35)}
+.p-state.neg{background:var(--downbg);color:var(--down);border:1px solid rgba(15,123,108,.35)}
+.p-state.neu{background:var(--softbg);color:var(--ink2);border:1px solid var(--line2)}
+.cc-tag.hold{background:rgba(35,131,226,0.08);color:var(--accent);border:1px solid rgba(35,131,226,.35)}
+.cc-tag.pos{background:var(--upbg);color:var(--up);border:1px solid rgba(212,76,71,.35)}
+.cc-tag.neg{background:var(--downbg);color:var(--down);border:1px solid rgba(15,123,108,.35)}
+.call-cards{grid-template-columns:repeat(auto-fit,minmax(430px,1fr))}
+@media(max-width:920px){.call-cards{grid-template-columns:1fr}}
+.more-box{border:1px dashed var(--line2);border-radius:4px;padding:6px 10px;font-size:12px;color:var(--ink2)}
+.more-box summary{cursor:pointer;color:var(--accent);font-size:12px;user-select:none;outline:none}
+.more-body{margin-top:8px;line-height:1.75;font-size:12.3px;color:var(--ink2)}
+.more-body b{color:var(--ink)}
+.fc-val{font-size:19px;font-weight:600;margin-top:6px;line-height:1.35;font-variant-numeric:tabular-nums;color:var(--ink);word-break:break-all}
+.yr-card{border:1px solid var(--line2);border-radius:6px;padding:13px 16px}
+.yr-cond{font-weight:600;font-size:13px;color:var(--ink);line-height:1.6}
+.yr-status{font-weight:600;font-size:12.8px;color:var(--ink);margin-top:6px;line-height:1.65;padding:4px 10px;background:var(--softbg);border-radius:4px}
+.yr-ev{font-size:12.5px;color:var(--ink2);margin-top:8px;line-height:1.75}
+.yr-check{display:grid;grid-template-columns:240px 1fr;gap:14px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:12.3px;line-height:1.7}
+.yr-check:last-child{border-bottom:none}
+.yr-check-i{font-weight:600;color:var(--ink)}
+.yr-check-r{color:var(--ink2)}
+@media(max-width:900px){.yr-check{grid-template-columns:1fr;gap:4px}}
+.empty-note{color:var(--ink3);font-size:12px;padding:10px 2px;line-height:1.6}
+.dt-names-list{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--ink2);line-height:1.7}
+.attr-table th:nth-child(1){width:96px}
+.attr-table th:nth-child(2){width:180px}
 </style>
 </head>
 <body>
@@ -235,13 +263,13 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 
 <!-- ═══════════ ① 大盘概览与今日资金主线 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>① 大盘概览与今日资金主线</h2><span class="tag">Market Overview &amp; Money Flow</span></div>
+  <div class="sec-head"><h2>大盘概览与今日资金主线</h2><span class="tag">Market Overview &amp; Money Flow</span></div>
   <div class="sec-desc" data-desc="overview">三大指数午后<b>探底回升</b>集体收涨——创业板指盘中一度跌超 3% 后翻红；影视传媒午后爆发、大金融板块强势做多提振人气，热点快速轮动，小盘相对占优。</div>
 
   <div class="cards c4" id="idx-cards"></div>
 
   <div class="breadth">
-    <h3 class="blk">涨跌家数 <span class="hint">全A口径 · 数据宝/腾讯行情测算</span></h3>
+    <h3 class="blk">涨跌家数 <span class="hint">全A口径 · 腾讯行情（含平盘）· 数据宝可交易口径见资金注</span></h3>
     <div class="breadth-bar">
       <div class="seg-up" id="seg-up"></div><div class="seg-flat" id="seg-flat"></div><div class="seg-down" id="seg-down"></div>
     </div>
@@ -249,55 +277,56 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
       <span class="up">▲ 上涨 <b id="nb-up"></b></span>
       <span class="flat">■ 持平 <b id="nb-flat"></b></span>
       <span class="down">▼ 下跌 <b id="nb-down"></b></span>
-      <span>涨停 <b class="up num" id="nb-lu"></b> · 跌停 <b class="down num" id="nb-ld"></b>（含 ±10%±及以上测算）</span>
+      <span>涨停 <b class="up num" id="nb-lu"></b> · 跌停 <b class="down num" id="nb-ld"></b><span id="ld-caliber">（东财池口径）</span></span>
     </div>
   </div>
 
-  <h3 class="blk">今日资金主线：单型资金净分布 <span class="hint">东方财富口径 · 主力 = 超大单 + 大单</span></h3>
+  <h3 class="blk">今日资金主线：主力资金净分布 <span class="hint">东方财富全A口径 · 主力 = 超大单 + 大单（不与数据宝/腾讯净额混加）</span></h3>
   <div class="flow-grid">
     <div class="card">
       <div class="k"><span>超大单净流入</span><span id="ff-super-pct"></span></div>
       <div class="v num" id="ff-super"></div>
-      <div class="mini">流入 <b id="ff-super-in"></b> / 流出 <b id="ff-super-out"></b> 亿元</div>
+      <div class="mini" id="ff-super-io">流入 <b id="ff-super-in"></b> / 流出 <b id="ff-super-out"></b> 亿元</div>
     </div>
     <div class="card">
       <div class="k"><span>大单净流入</span><span id="ff-big-pct"></span></div>
       <div class="v num" id="ff-big"></div>
-      <div class="mini">流入 <b id="ff-big-in"></b> / 流出 <b id="ff-big-out"></b> 亿元</div>
+      <div class="mini" id="ff-big-io">流入 <b id="ff-big-in"></b> / 流出 <b id="ff-big-out"></b> 亿元</div>
     </div>
     <div class="card">
       <div class="k"><span>中单净流入</span><span></span></div>
       <div class="v num" id="ff-mid"></div>
-      <div class="mini">流入 <b id="ff-mid-in"></b> / 流出 <b id="ff-mid-out"></b> 亿元</div>
+      <div class="mini" id="ff-mid-io">流入 <b id="ff-mid-in"></b> / 流出 <b id="ff-mid-out"></b> 亿元</div>
     </div>
     <div class="card">
       <div class="k"><span>小单净流入</span><span></span></div>
       <div class="v num" id="ff-small"></div>
-      <div class="mini">流入 <b id="ff-small-in"></b> / 流出 <b id="ff-small-out"></b> 亿元</div>
+      <div class="mini" id="ff-small-io">流入 <b id="ff-small-in"></b> / 流出 <b id="ff-small-out"></b> 亿元</div>
     </div>
   </div>
   <div class="flow-grid" style="margin-top:10px">
     <div class="card">
       <div class="k"><span>主力资金分板块净流入（数据宝口径）</span></div>
       <div class="order-cards">
-        <div class="order-card"><div class="ok">创业板</div><div class="ov down num" id="sp-cy"></div><div class="os">亿元</div></div>
-        <div class="order-card"><div class="ok">科创板</div><div class="ov down num" id="sp-kc"></div><div class="os">亿元</div></div>
-        <div class="order-card"><div class="ok">沪深300成份</div><div class="ov down num" id="sp-hs"></div><div class="os">亿元</div></div>
+        <div class="order-card"><div class="ok">创业板</div><div class="ov num" id="sp-cy"></div><div class="os">亿元</div></div>
+        <div class="order-card"><div class="ok">科创板</div><div class="ov num" id="sp-kc"></div><div class="os">亿元</div></div>
+        <div class="order-card"><div class="ok">沪深300成份</div><div class="ov num" id="sp-hs"></div><div class="os">亿元</div></div>
       </div>
-      <div class="mini" style="margin-top:8px" id="ff-note"></div>
+      <div class="mini" style="margin-top:8px;line-height:1.7" id="ff-note"></div>
+      <details class="more-box" id="ff-indflow-box" style="margin-top:8px"><summary>展开行业与个股资金明细（数据宝 / THS / 东财 / 腾讯分口径）</summary><div class="more-body" id="ff-indflow-body"></div></details>
     </div>
     <div class="card">
-      <div class="k"><span>近5个交易日主力净流入（亿元）</span></div>
+      <div class="k"><span>近5个交易日主力净流入（东财全A口径·亿元）</span></div>
       <div class="chart small" id="ch-main5d"></div>
     </div>
   </div>
 
-  <h3 class="blk">成交额一年分位 <span class="hint">申万A指口径（沪深，不含北交所）· 过去一年日线</span></h3>
+  <h3 class="blk">成交额一年分位 <span class="hint">全A口径（含北交所）· 过去一年日线（与分位样本同源）</span></h3>
   <div class="flow-grid">
     <div class="card">
-      <div class="k"><span>今日两市成交（申万A指口径）</span><span id="tp-badge" class="num"></span></div>
+      <div class="k"><span>今日全A成交（含北交所）</span><span id="tp-badge" class="num"></span></div>
       <div class="v num" id="tp-today"></div>
-      <div class="mini">一年分位 <b id="tp-pct"></b> · 中位数 <b id="tp-med"></b> · 90分位 <b id="tp-p90"></b> · 20日均值 <b id="tp-ma20"></b>（亿元）</div>
+      <div class="mini">一年分位 <b id="tp-pct"></b> · 中位数 <b id="tp-med"></b> · 90分位 <b id="tp-p90"></b> · 20日均值 <b id="tp-ma20"></b> · 其中沪深两市 <b id="tp-sw"></b>（亿元）</div>
       <div class="mini" style="margin-top:4px" id="tp-note"></div>
     </div>
     <div class="card">
@@ -310,11 +339,17 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
   <div class="sec-desc" data-desc="style" style="margin-bottom:10px">当日<b>小盘成长相对占优</b>（中证1000 +0.24% &gt; 上证50 +0.08%，国证成长 +0.23% &gt; 国证价值 +0.15%）；但拉长到 20/60 日，<b>价值与大盘防御明显跑赢</b>——国证价值 20 日仅 −2.23%，显著强于国证成长的 −7.07%。</div>
   <div class="cards c6" id="broad-cards"></div>
   <div class="chart mid" id="ch-broad" style="margin-top:8px"></div>
+
+  <div id="fc-block" style="display:none">
+    <h3 class="blk" style="margin-top:24px">四条件与仓位闸门 <span class="hint" id="fc-sub"></span></h3>
+    <div class="cards c4" id="fc-cards"></div>
+    <div class="sig-box" id="fc-gate" style="margin-top:10px"></div>
+  </div>
 </section>
 
 <!-- ═══════════ ② 31行业涨跌热力网格 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>② 申万一级行业涨跌热力网格</h2><span class="tag">31 Industries Heatmap</span></div>
+  <div class="sec-head"><h2>申万一级行业涨跌热力网格</h2><span class="tag">31 Industries Heatmap</span></div>
   <div class="sec-desc" data-desc="heat">涨跌幅采用申万官方指数收盘口径；<b>悬停任意行业可查看当日主力资金净流入</b>（证券时报·数据宝口径，亿元）。</div>
   <div class="legend">
     <span><span class="sw" style="background:rgba(212,76,71,.75)"></span>上涨</span>
@@ -325,18 +360,18 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
   <div class="heat-grid" id="heat-grid"></div>
   <div id="heat-tip"></div>
 
-  <h3 class="blk" style="margin-top:18px">行业资金连续性（同花顺口径） <span class="hint">今日/3日/5日资金净额同向记连续 · 与申万口径互补</span></h3>
+  <h3 class="blk" style="margin-top:18px">行业资金连续性（同花顺细分口径） <span class="hint">今日 / 3日均 / 5日均净额同向为正或同向为负 · 窗口同向口径（非逐日连续天数）</span></h3>
   <div class="flow-grid">
     <div class="card">
-      <div class="k"><span>连续净流入行业（亿元）</span></div>
+      <div class="k"><span>三窗口同向净流入（亿元）</span></div>
       <div id="ths-in" class="mini-table"></div>
     </div>
     <div class="card">
-      <div class="k"><span>连续净流出行业（亿元）</span></div>
+      <div class="k"><span>三窗口同向净流出（亿元）</span></div>
       <div id="ths-out" class="mini-table"></div>
     </div>
   </div>
-  <div class="mini" style="margin-top:8px;color:var(--ink3)">注：同花顺行业分类（90 个）与申万一级（31 个）口径不同，连续性榜单独立展示；近5日行业热力矩阵已按需求移除（2026-12-09），行业5日涨跌详见②热力网格悬停与快照数据。</div>
+  <div class="mini" style="margin-top:8px;color:var(--ink3)">注：同花顺行业分类（90 个）与申万一级（31 个）口径不同，榜单独立展示；行内数值依次为「当日净额 · 3日均 · 5日均」（亿元），左右两榜分别从全部 90 个行业中筛选。近5日行业热力矩阵已移除，行业5日涨跌可在热力格悬停查看。</div>
 </section>
 
 
@@ -344,7 +379,7 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 
 <!-- ═══════════ ⑥ 市场参与者分析 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>③ 市场参与者结构与动量归因</h2><span class="tag">Participants &amp; Attribution</span></div>
+  <div class="sec-head"><h2>市场参与者结构与动量归因</h2><span class="tag">Participants &amp; Attribution</span></div>
   <div class="sec-desc" data-desc="participants">—</div>
 
   <div class="p-grid" id="p-cards"></div>
@@ -366,7 +401,7 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 
 <!-- ═══════════ ⑦ 中国五风格走势 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>④ 中国五风格走势</h2><span class="tag">CITICS Style Index · 金融/稳定/消费/周期/成长</span></div>
+  <div class="sec-head"><h2>中国五风格走势</h2><span class="tag" id="style-tag">申万风格代理序列（非中信官方连续序列）</span></div>
   <div class="sec-desc" data-desc="style5">采用<b>中信风格指数实际点位</b>（Tushare ci_daily，CI005917–CI005921，非 ETF 代理）。近 60 日<b>金融最强（+4.43%）、成长最弱（−22.73%）</b>；但近 5 日出现修复迹象——稳定与消费领涨，成长超跌反弹动能在积累。</div>
 
   <div class="cards c5" id="style-cards"></div>
@@ -401,7 +436,7 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 
 <!-- ═══════════ ⑨ 短线情绪与杠杆资金 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>⑤ 短线情绪与杠杆资金</h2><span class="tag">Limit-Up Pool · Margin Trading · ETF</span></div>
+  <div class="sec-head"><h2>短线情绪与杠杆资金</h2><span class="tag">Limit-Up Pool · Margin Trading · ETF</span></div>
   <div class="sec-desc" data-desc="emotion">涨停池为交易所口径（含连板数 / 封板时间 / 炸板统计）；两融余额沪市为 10-09、深市为 10-08（T+1 披露）；ETF 为股票 / 债券型成交榜（剔除货币型）。</div>
 
   <div class="cards c4" id="zt-cards"></div>
@@ -415,6 +450,7 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
     <div class="card">
       <div class="k"><span>封板节奏与炸板</span></div>
       <div id="seal-stats" class="mini-table"></div>
+      <div id="dt-names-list" class="dt-names-list"></div>
     </div>
   </div>
 
@@ -425,15 +461,24 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
       <div class="mini" style="margin-top:4px" id="mg-note"></div>
     </div>
     <div class="card">
-      <div class="k"><span>ETF 成交额榜 TOP10 <span class="hint">剔除货币型 · 亿元</span></span></div>
+      <div class="k"><span id="etf-title-span">ETF 成交额榜 TOP14</span> <span class="hint" id="etf-hint">成交额降序 · 亿元</span></div>
       <div id="etf-list" class="mini-table"></div>
     </div>
   </div>
 </section>
 
-<!-- ═══════════ ⑪ 行业配置研判 ═══════════ -->
+<!-- ═══════════ 昨日研判复核（B组接入渲染） ═══════════ -->
+<section id="sec-review" style="display:none">
+  <div class="sec-head"><h2>昨日研判复核</h2><span class="tag" id="yr-source"></span></div>
+  <div class="sec-desc" id="yr-intro"></div>
+  <div id="yr-items" style="display:grid;gap:10px"></div>
+  <details class="more-box" id="yr-others-box" style="margin-top:12px"><summary id="yr-others-sum"></summary><div class="more-body" id="yr-others"></div></details>
+  <div class="sig-box" id="yr-verdict" style="margin-top:12px"></div>
+</section>
+
+<!-- ═══════════ 行业配置研判 ═══════════ -->
 <section>
-  <div class="sec-head"><h2>⑥ 行业配置研判</h2><span class="tag">3 Calls · 结合五风格多周期表现</span></div>
+  <div class="sec-head"><h2>行业配置研判</h2><span class="tag" id="calls-tag"></span></div>
   <div class="sec-desc" data-desc="calls">基于当日资金流向、行业景气信号与五风格多周期表现给出的三条方向性研判。<b>仅供参考，不构成投资建议。</b></div>
   <div class="call-cards" id="call-cards"></div>
 
@@ -449,8 +494,8 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 
 <!-- ═══════════ 页脚 ═══════════ -->
 <div class="foot">
-  <div class="src">
-    数据来源：申万宏源研究（申万一级行业指数）· 证券时报·数据宝《10月9日主力资金流向日报》（行业与个股主力资金）· 东方财富数据中心（单型资金分布、大盘资金流历史）· 新浪财经/腾讯行情（指数收盘、涨跌家数测算）· 交易所/东方财富Choice（北向资金成交）· Tushare ci_daily（中信风格指数 CI005917–CI005921）· 同花顺（概念资金流）· 财联社/央视财经（收评叙事）
+  <div class="src" id="foot-src">
+    数据来源：申万宏源研究（申万一级行业指数）· 证券时报·数据宝《资金流向日报》（申万一级行业资金，未发布日见说明）· 东方财富数据中心（单型资金分布、大盘资金流历史）· 新浪财经/腾讯行情（指数收盘、涨跌家数测算）· 交易所/东方财富Choice（北向资金成交）· 中信五风格官方序列（至2026-11-09）与申万风格指数代理（11-10起当日点）· 同花顺（概念资金流）· 财联社/央视财经（收评叙事）
   </div>
   <div class="disc">⚠️ 本仪表盘由 AI 自动生成，仅作信息整理与研究参考，<b>不构成任何投资建议</b>。数据以各官方披露为准，不同数据商对"主力资金"口径存在差异（本页已分别标注）。股市有风险，投资需谨慎。</div>
 </div>
