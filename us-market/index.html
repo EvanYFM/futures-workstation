@@ -209,6 +209,14 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 .sig-box{border:1px solid var(--line2);border-left:3px solid var(--ink);border-radius:6px;padding:14px 18px;margin-top:14px;background:var(--softbg)}
 .sig-box .sb-t{font-weight:600;font-size:13.5px}
 .sig-box .sb-b{color:var(--ink2);font-size:13px;margin-top:6px}
+/* ⑪ 回调观察与信号验证（局部样式，防窄屏溢出） */
+.pb-scroll{overflow-x:auto;max-width:100%}
+.pb-table td{white-space:normal;vertical-align:top;line-height:1.45}
+.pb-pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--line2)}
+.pb-pill.met{color:var(--up);border-color:rgba(212,76,71,.35);background:var(--upbg)}
+.pb-pill.unmet{color:var(--ink2)}
+.pb-pill.no_data{color:var(--gold2);border-color:rgba(138,109,59,.35)}
+@media(max-width:640px){#sec-pullback .cards.c2{grid-template-columns:1fr}}
 
 /* footer */
 .foot{padding-top:30px;color:var(--ink3);font-size:12px;line-height:1.8}
@@ -404,9 +412,55 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
   <div class="mini" id="oil-gaps" style="color:var(--ink3);font-size:11.5px"></div>
 </section>
 
-<!-- ═══════════ ⑪ 每日研判 ═══════════ -->
+<!-- ═══════════ ⑪ 回调观察与信号验证 ═══════════ -->
+<section id="sec-pullback">
+  <div class="sec-head"><h2>⑪ 回调观察与信号验证</h2><span class="tag">Pullback Desk · Positioning · Signal Backtest</span></div>
+  <div class="sec-desc" id="pb-desc">回答「跌到位没有、离高点多远、恐慌到什么分位」：<b>双条件观察</b>（波动率 5 年分位与回撤同时达标）→ <b>价格位置与动量</b>（回撤、200 日/200 周 EMA 乖离、RSI 与上穿）→ <b>VXN 波动率档位</b> → <b>蛋卷独立估值</b>与 <b>Put/Call 10 日均值</b>（源日期对齐）→ <b>信号三态与历史回测</b>。回测只作历史参照，不代表未来收益。</div>
+  <div class="sig-box" id="pb-empty" style="display:none"><div class="sb-t">本快照暂无回调观察数据</div><div class="sb-b" id="pb-empty-b"></div></div>
+  <div id="pb-content">
+    <h3 class="blk">双条件观察规则 <span class="hint">⑪ 波动率 5 年分位 + 距 52 周高点回撤同时达标 · 深度门槛高于恐慌</span></h3>
+    <div class="cards c2" id="pb-watch-cards"></div>
+    <div class="pb-scroll"><table class="matrix pb-table" id="pb-watch-table"></table></div>
+
+    <h3 class="blk">价格位置、均线与 RSI <span class="hint">⑦⑧⑨ 本地 10 年日线计算 · 回撤为距高点下跌幅度（%）</span></h3>
+    <div class="cards c4" id="pb-pos-cards"></div>
+    <div class="pb-scroll"><table class="matrix pb-table" id="pb-pos-table"></table></div>
+
+    <h3 class="blk">波动率档位与 VXN <span class="hint">③ VIX 分界 20/25/30 · VXN 分界 25/30/35 · 5 年分位窗口 1260 交易日</span></h3>
+    <div class="cards c4" id="pb-vol-cards"></div>
+
+    <h3 class="blk">估值对照（雪球蛋卷独立口径） <span class="hint">① 日频 PE-TTM / PB / 10 年分位 · 与 multpl 月度口径不混算</span></h3>
+    <div class="cards c4" id="pb-val-cards"></div>
+    <div class="grid2">
+      <div class="chart small" id="ch-dj-pe-spx"></div>
+      <div class="chart small" id="ch-dj-pe-ndx"></div>
+    </div>
+    <div class="mini" id="pb-val-note" style="color:var(--ink3);font-size:11.5px"></div>
+
+    <h3 class="blk">Put/Call 与极值区间 <span class="hint">② CBOE selectedDate 对齐 · 10 个真实交易日均值 · 默认区间 0.80 / 0.95</span></h3>
+    <div class="cards c5" id="pb-pc-cards"></div>
+    <div class="chart small" id="ch-pc-ma10"></div>
+    <div class="mini" id="pb-pc-note" style="color:var(--ink3);font-size:11.5px"></div>
+
+    <h3 class="blk">当前组合信号与条件库 <span class="hint">三态：已满足 / 未满足 / 数据未齐 · 任一条件缺失即暂停判定</span></h3>
+    <div class="sig-box" id="pb-sig-box" style="margin-top:0"></div>
+    <div class="pb-scroll"><table class="matrix pb-table" id="pb-sig-table"></table></div>
+    <div class="mini" id="pb-sig-cat" style="color:var(--ink3);font-size:11.5px;margin-top:6px"></div>
+
+    <h3 class="blk">历史信号验证 <span class="hint">⑬ 连续触发只计首次 · 未满期不计入 · 含 1 年最大续跌</span></h3>
+    <div class="db-nav" style="margin:2px 0 8px;gap:8px">
+      <button type="button" class="dbtn" id="pb-bt-btn-spx">SPX 信号与收益（配 VIX 分位）</button>
+      <button type="button" class="dbtn" id="pb-bt-btn-ndx">NDX 信号与收益（配 VXN 分位）</button>
+      <span class="mini" id="pb-bt-span" style="color:var(--ink3);font-size:11.5px"></span>
+    </div>
+    <div class="pb-scroll"><table class="matrix pb-table" id="pb-bt-table"></table></div>
+    <div class="mini" id="pb-bt-note" style="color:var(--ink3);font-size:11.5px;margin-top:6px"></div>
+  </div>
+</section>
+
+<!-- ═══════════ ⑫ 每日研判 ═══════════ -->
 <section id="sec-calls">
-  <div class="sec-head"><h2>⑪ 每日研判</h2><span class="tag">Daily Calls</span></div>
+  <div class="sec-head"><h2>⑫ 每日研判</h2><span class="tag">Daily Calls</span></div>
   <!-- 宏观背景：来自观澜（同域 fetch），失败时整块隐藏而不是显示旧数据 -->
   <div id="macro-context-block" style="margin:2px 0 18px"></div>
   <div id="shock-block" style="margin:2px 0 18px"></div>
@@ -420,10 +474,10 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 
 <!-- ═══════════ 页脚 ═══════════ -->
 <div class="foot">
-  <div>数据来源：Yahoo Finance（指数/ETF/个股行情、MOVE）· FRED（SOFR/EFFR/IORB、WALCL/WTREGEN/RRPONTSYD/WRESBAL、HY OAS、VIX3M）· U.S. Treasury 日度收益率曲线（名义/实际）· NY Fed ACM（期限溢价）</div>
+  <div>数据来源：Yahoo Finance（指数/ETF/个股行情、MOVE）· FRED（SOFR/EFFR/IORB、WALCL/WTREGEN/RRPONTSYD/WRESBAL、HY OAS、VIX3M）· U.S. Treasury 日度收益率曲线（名义/实际）· NY Fed ACM（期限溢价）· Cboe（VXN 与 VIX/VIX3M 等波动率指数、Put/Call 日度统计）· 雪球蛋卷（SP500/NDX PE-TTM、PB 及 10 年分位，独立口径）</div>
   <ul class="caliber" id="caliber-notes"></ul>
   <div class="disc">本页为个人投研复盘工具，由数据管线自动生成，不构成投资建议。美股数据日期为美东交易日；快照于次日北京时间早晨生成，手动刷新时可能包含盘中未完结数据。</div>
-  <div class="disc"><b>方法与局限</b>：① <b>广度为成分股口径</b>（默认 S&amp;P100 近似，可在第⑥板块或配置中切换全成分股），提供上涨家数、20/50/200 日均线上方占比、52 周新高新低；未接入权重贡献分解（需自由流通市值权重，免费源仅 Tushare 有但接口无权限）；② <b>估值仅指数层面</b>（滚动 PE 月度、10 年分位、ERP），缺个股/主题估值分位与盈利预测修正（consensus revisions），因此无法区分 AI 股下跌是「盈利预期下修」还是「估值压缩」；③ 事件日历含 FOMC/拍卖/财报/关键数据与一致预期，但无事件后的实际值更新与 surprise 统计；④ 净流动性为代理指标，不等于银行准备金或股市资金流；ETF 资金流、dealer gamma、0DTE 占比需付费源。上述缺口补齐前，结论应视为「结构性判断」而非「因果结论」。</div>
+  <div class="disc"><b>方法与局限</b>：① <b>广度为成分股口径</b>（默认 S&amp;P100 近似，可在第⑥板块或配置中切换全成分股），提供上涨家数、20/50/200 日均线上方占比、52 周新高新低；未接入权重贡献分解（需自由流通市值权重，免费源仅 Tushare 有但接口无权限）；② <b>估值仅指数层面</b>（滚动 PE 月度、10 年分位、ERP），缺个股/主题估值分位与盈利预测修正（consensus revisions），因此无法区分 AI 股下跌是「盈利预期下修」还是「估值压缩」；③ 事件日历含 FOMC/拍卖/财报/关键数据与一致预期，但无事件后的实际值更新与 surprise 统计；④ 净流动性为代理指标，不等于银行准备金或股市资金流；ETF 资金流、dealer gamma、0DTE 占比需付费源。上述缺口补齐前，结论应视为「结构性判断」而非「因果结论」。⑤ <b>回调观察段（⑪）</b>：蛋卷 PE 为成分股加总 PE-TTM，与 multpl 的 PE 水平及 10 年分位不可混算；Put/Call 以 CBOE 页 selectedDate 为准、源日期早于报告日时标滞后，10 日均值按真实日期序列计算；RSI 为 Wilder 14 日、均线为 EMA（与简单均线 SMA 口径不同）；历史信号验证按收盘价、不含分红与交易成本，连续命中只计首次、未满期样本不计入，历史表现不构成收益承诺。</div>
 </div>
 
 </div>

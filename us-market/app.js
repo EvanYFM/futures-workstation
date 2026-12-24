@@ -932,6 +932,275 @@ function renderAiValueChain(VC, L, t) {
 }
 
 /* ══════════ 渲染主流程 ══════════ */
+/* ══════════ ⑪ 回调观察与信号验证（2026-12-24） ══════════ */
+let PB_BT_KEY = 'spx';
+let PB_LAST = null;
+
+function renderPullback(P) {
+  const t = TH();
+  const box = $('pb-content'), empty = $('pb-empty');
+  if (!box || !empty) return;
+  if (!P) {
+    box.style.display = 'none';
+    empty.style.display = '';
+    const eb = $('pb-empty-b');
+    if (eb) eb.textContent = '该交易日快照早于本模块上线（2026-12-24），无回调观察与回测数据；历史快照不做事后回填。';
+    ['ch-dj-pe-spx', 'ch-dj-pe-ndx', 'ch-pc-ma10'].forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
+    return;
+  }
+  box.style.display = '';
+  empty.style.display = 'none';
+  PB_LAST = P;
+
+  const pill = (st, metWord) => {
+    const map = { met: (metWord || '已满足'), unmet: '未满足', no_data: '数据未齐（暂停判定）' };
+    return `<span class="pb-pill ${st || 'no_data'}">${map[st] || '数据未齐'}</span>`;
+  };
+  const watchPill = st => pill(st, '触发');
+
+  /* 双条件观察规则 */
+  const w = P.watch_rules || {};
+  const wSpx = (w.spx || {}), wNdx = (w.ndx || {});
+  const pP = wSpx.panic || {}, pD = wSpx.deep || {};
+  $('pb-watch-cards').innerHTML = `
+    <div class="card"><div class="k"><span>恐慌观察 · SPX / VIX</span><span class="hint">分位 ≥90% 且 回撤 ≥10%</span></div>
+      <div class="v">${watchPill(pP.status)}</div>
+      <div class="s">VIX 5 年分位 ${fmt(pP.vol_pct, 2)}% · SPX 距 52 周高点回撤 ${fmt(pP.dd_pct, 2)}%</div></div>
+    <div class="card"><div class="k"><span>深度恐慌观察 · SPX / VIX</span><span class="hint">分位 ≥97% 且 回撤 ≥20%</span></div>
+      <div class="v">${watchPill(pD.status)}</div>
+      <div class="s">两门槛必须同时满足；任一缺失即数据未齐，不当作未触发</div></div>`;
+  const wRows = [];
+  [['spx', 'SPX（配 VIX 分位）'], ['ndx', 'NDX（配 VXN 分位）']].forEach(([k, label]) => {
+    const g = w[k] || {};
+    [['panic', '恐慌观察', '≥90% / ≥10%'], ['deep', '深度恐慌', '≥97% / ≥20%']].forEach(([kk, nm, th]) => {
+      const it = g[kk] || {};
+      wRows.push(`<tr><td>${label} · ${nm}</td><td>${fmt(it.vol_pct, 2)}%</td><td>${fmt(it.dd_pct, 2)}%</td>
+        <td style="text-align:left;color:var(--ink2)">分位 ${th.split(' / ')[0]} 且 回撤 ${th.split(' / ')[1]}</td><td>${watchPill(it.status)}</td></tr>`);
+    });
+  });
+  $('pb-watch-table').innerHTML =
+    '<tr><th>规则（标的 / 波动率口径）</th><th>波动率 5 年分位</th><th>距 52 周高点回撤</th><th>触发门槛</th><th>状态</th></tr>' +
+    wRows.join('');
+
+  /* 价格位置、均线、RSI */
+  const pos = P.position || {};
+  const mkPosCard = key => {
+    const p = pos[key];
+    if (!p) return '';
+    const crossNames = Object.keys(p.rsi_cross_up || {}).filter(k => p.rsi_cross_up[k]).map(k => `上穿 ${k}`);
+    return `<div class="card"><div class="k"><span>${p.name} 距 52 周高点回撤</span><span>${p.date}</span></div>
+      <div class="v num">${fmt(p.dd_52w_pct)}%</div>
+      <div class="s">RSI(14) <b>${fmt(p.rsi14)}</b>（${p.rsi_state || '—'}）· ${crossNames.length ? crossNames.join('、') : '无 RSI 上穿事件'}</div></div>`;
+  };
+  $('pb-pos-cards').innerHTML = mkPosCard('spx') + mkPosCard('ndx') +
+    (() => {
+      const s = pos.spx || {}, n = pos.ndx || {};
+      return `<div class="card"><div class="k"><span>SPX 200 日 / 周 EMA 乖离</span></div>
+        <div class="v num ${cls(s.bias_ema200_d_pct)}">${sgn(s.bias_ema200_d_pct)}${fmt(s.bias_ema200_d_pct)}%</div>
+        <div class="s">200 日 ${sgn(s.bias_ema200_d_pct)}${fmt(s.bias_ema200_d_pct)}% · 200 周 ${sgn(s.bias_ema200_w_pct)}${fmt(s.bias_ema200_w_pct)}%（正=均线上方）</div></div>
+        <div class="card"><div class="k"><span>NDX 200 日 / 周 EMA 乖离</span></div>
+        <div class="v num ${cls(n.bias_ema200_d_pct)}">${sgn(n.bias_ema200_d_pct)}${fmt(n.bias_ema200_d_pct)}%</div>
+        <div class="s">200 日 ${sgn(n.bias_ema200_d_pct)}${fmt(n.bias_ema200_d_pct)}% · 200 周 ${sgn(n.bias_ema200_w_pct)}${fmt(n.bias_ema200_w_pct)}%（正=均线上方）</div></div>`;
+    })();
+  const posRow = key => {
+    const p = pos[key];
+    if (!p) return '';
+    const cross = Object.keys(p.rsi_cross_up || {}).filter(k => p.rsi_cross_up[k]).map(k => `上穿 ${k}`);
+    return `<tr><td>${p.name}<div style="font-size:11px;font-weight:400;color:var(--ink3)">${p.date} · 样本 ${(p.sample_span || [])[0]} 起</div></td>
+      <td>${fmt(p.price)}</td><td>${fmt(p.dd_52w_pct)}%</td><td>${fmt(p.dd_sample_high_pct)}%</td>
+      <td class="${cls(p.bias_ema200_d_pct)}">${sgn(p.bias_ema200_d_pct)}${fmt(p.bias_ema200_d_pct)}%</td>
+      <td class="${cls(p.bias_ema200_w_pct)}">${sgn(p.bias_ema200_w_pct)}${fmt(p.bias_ema200_w_pct)}%</td>
+      <td>${fmt(p.rsi14)}（${p.rsi_state || '—'}）</td><td style="color:var(--ink2)">${cross.length ? cross.join('、') : '—'}</td></tr>`;
+  };
+  $('pb-pos-table').innerHTML =
+    '<tr><th>标的 / 日期 / 样本起点</th><th>收盘</th><th>52 周回撤</th><th>样本高点回撤</th><th>200 日 EMA 乖离</th><th>200 周 EMA 乖离</th><th>RSI(14)</th><th>上穿事件</th></tr>' +
+    posRow('spx') + posRow('ndx');
+
+  /* 波动率档位与 VXN */
+  const vol = P.vol || {}, vv = vol.vix || {}, vx = vol.vxn || {};
+  $('pb-vol-cards').innerHTML = `
+    <div class="card"><div class="k"><span>VIX（标普隐含波动）</span><span>${vv.date || '—'}</span></div>
+      <div class="v num">${fmt(vv.value)}</div>
+      <div class="s">${vv.tier_label || '—'} · 5 年分位 <b>${fmt(vv.pct5y, 2)}%</b> · 日涨跌 ${sgn(vv.d1)}${fmt(vv.d1)}%</div></div>
+    <div class="card"><div class="k"><span>VXN（纳指 100 隐含波动）</span><span>${vx.date || '—'}</span></div>
+      <div class="v num">${fmt(vx.value)}</div>
+      <div class="s">${vx.tier_label || '—'} · 5 年分位 <b>${fmt(vx.pct5y, 2)}%</b> · 日涨跌 ${sgn(vx.d1)}${fmt(vx.d1)}%</div></div>
+    <div class="card"><div class="k"><span>VXN − VIX 差值（同日口径）</span></div>
+      <div class="v num">${vol.vxn_minus_vix == null ? '—' : fmt(vol.vxn_minus_vix)}</div>
+      <div class="s">反映纳指相对标普的隐含波动溢价（两点差，非百分比）</div></div>
+    <div class="card"><div class="k"><span>四档分界与分位口径</span></div>
+      <div class="v" style="font-size:14px;line-height:1.6">VIX 20 / 25 / 30<br>VXN 25 / 30 / 35</div>
+      <div class="s">分位窗口为近 1260 个交易日（不含当日）；档位仅作观察标尺</div></div>`;
+
+  /* 估值（蛋卷独立口径） */
+  const dj = P.valuation_dj, djCards = $('pb-val-cards'), valNote = $('pb-val-note');
+  const cSpx = $('ch-dj-pe-spx'), cNdx = $('ch-dj-pe-ndx');
+  if (!dj || (!dj.sp500 && !dj.ndx)) {
+    djCards.innerHTML = '<div class="card"><div class="k"><span>蛋卷估值</span></div><div class="v num">—</div><div class="s">本快照未取到蛋卷估值（降级或历史回放不回填），不以 multpl 值替代</div></div>';
+    if (cSpx) cSpx.style.display = 'none';
+    if (cNdx) cNdx.style.display = 'none';
+    if (valNote) valNote.textContent = '';
+  } else {
+    if (cSpx) cSpx.style.display = '';
+    if (cNdx) cNdx.style.display = '';
+    const vc = (lab, o, kind) => {
+      if (!o) return `<div class="card"><div class="k"><span>${lab}</span></div><div class="v num">—</div><div class="s">未取到</div></div>`;
+      if (kind === 'pe') {
+        return `<div class="card"><div class="k"><span>${lab} PE-TTM</span><span>${o.band || ''}</span></div>
+          <div class="v num">${fmt(o.pe)}</div>
+          <div class="s">${o.date} · 10 年分位 <b>${fmt(o.pe_pct10y, 2)}%</b>（${o.band || '—'}）</div>
+          <div class="mini">盈利收益率 ${fmt(o.earnings_yield)}% − 实际利率 ${fmt(dj.real10_ref)}% = <b>${fmt(o.erp_vs_real_dj)}pp</b></div></div>`;
+      }
+      return `<div class="card"><div class="k"><span>${lab} PB / 股息率</span><span>${o.date}</span></div>
+        <div class="v num">${fmt(o.pb)}</div>
+        <div class="s">PB 10 年分位 ${fmt(o.pb_pct10y, 1)}% · 股息率 ${fmt(o.div_yield_pct, 2)}% · ROE ${fmt(o.roe_pct, 1)}%</div></div>`;
+    };
+    djCards.innerHTML = vc('标普500', dj.sp500, 'pe') + vc('标普500', dj.sp500, 'pb') +
+      vc('纳指100', dj.ndx, 'pe') + vc('纳指100', dj.ndx, 'pb');
+    if (valNote) valNote.textContent = (dj.scale && dj.scale.basis ? '分位五档：' + dj.scale.basis + '。' : '') + (dj.note || '');
+
+    const drawDj = (id, o, hist, lines, color) => {
+      if (!o || !hist || !hist.length) { const el = $(id); if (el) el.style.display = 'none'; return; }
+      const el = $(id); if (el) el.style.display = '';
+      const ch = makeChart(id);
+      if (!ch) return;
+      const ml = [];
+      if (lines) {
+        if (lines.p30 != null) ml.push({ yAxis: lines.p30, name: '30分位', lineStyle: { color: t.down, type: 'dashed' }, label: { formatter: '30分位 ' + fmt(lines.p30, 2), color: t.text, fontSize: 10 } });
+        if (lines.p50 != null) ml.push({ yAxis: lines.p50, name: '中位', lineStyle: { color: t.sub, type: 'dashed' }, label: { formatter: '中位 ' + fmt(lines.p50, 2), color: t.text, fontSize: 10 } });
+        if (lines.p70 != null) ml.push({ yAxis: lines.p70, name: '70分位', lineStyle: { color: t.up, type: 'dashed' }, label: { formatter: '70分位 ' + fmt(lines.p70, 2), color: t.text, fontSize: 10 } });
+      }
+      ch.setOption({
+        title: { text: o === dj.sp500 ? '标普500 PE-TTM 周线（蛋卷）' : '纳指100 PE-TTM 周线（蛋卷）', left: 6, top: 2,
+                 textStyle: { fontSize: 12, fontWeight: 'normal', color: t.text } },
+        tooltip: { ...TIP, trigger: 'axis', valueFormatter: v => v == null ? '—' : Number(v).toFixed(2) },
+        grid: { left: 44, right: 68, top: 32, bottom: 24 },
+        xAxis: { type: 'category', data: hist.map(p => p[0]), ...AX },
+        yAxis: { type: 'value', scale: true, ...AX },
+        series: [{ name: 'PE-TTM', type: 'line', data: hist.map(p => p[1]), showSymbol: false,
+          lineStyle: { color: color || t.gold, width: 1.6 }, itemStyle: { color: color || t.gold },
+          markLine: { silent: true, symbol: 'none', data: ml } }]
+      });
+    };
+    drawDj('ch-dj-pe-spx', dj.sp500, (dj.hist || {}).sp500, (dj.lines || {}).sp500, t.gold);
+    drawDj('ch-dj-pe-ndx', dj.ndx, (dj.hist || {}).ndx, (dj.lines || {}).ndx, t.accent);
+  }
+
+  /* Put/Call 10 日均值与极值区间 */
+  const pc = P.put_call || {}, pcr = pc.ref || {};
+  const pcTh = pc.thresholds || [0.8, 0.95];
+  $('pb-pc-cards').innerHTML = `
+    <div class="card"><div class="k"><span>总 Put/Call</span></div>
+      <div class="v num">${fmt(pc.total)}</div>
+      <div class="s">源日期 ${pc.source_date || '—'}${pc.stale ? ' · <b style="color:var(--gold2)">早于报告日（滞后）</b>' : ' · 与报告日同日'}</div></div>
+    <div class="card"><div class="k"><span>指数 / 股票 P/C</span></div>
+      <div class="v num">${fmt(pc.index)} / ${fmt(pc.equity)}</div>
+      <div class="s">仅在与总 P/C 同一源日期时展示，否则显示 —</div></div>
+    <div class="card"><div class="k"><span>10 日均值（MA10）</span></div>
+      <div class="v num">${fmt(pc.ma10, 3)}</div>
+      <div class="s">截至 ${pc.ma10_as_of || '—'} · 真实日期序列 ${pc.n_days || 0} 个点</div></div>
+    <div class="card"><div class="k"><span>MA10 所处区间</span></div>
+      <div class="v" style="font-size:19px">${pc.zone || '数据未齐'}</div>
+      <div class="s">StockCharts 默认：≤${pcTh[0]} 极低 / ≥${pcTh[1]} 极高</div></div>
+    <div class="card"><div class="k"><span>近期 P10 / P90 参考</span></div>
+      <div class="v num">${pcr.p10 == null ? '—' : fmt(pcr.p10, 3) + ' / ' + fmt(pcr.p90, 3)}</div>
+      <div class="s">近 ${pcr.window_n || 0} 个均值的第 10 / 90 分位（满 252 个滚动）</div></div>`;
+  const pcChartEl = $('ch-pc-ma10');
+  if (pc.hist && pc.hist.length >= 10) {
+    if (pcChartEl) pcChartEl.style.display = '';
+    const allD = pc.hist.map(p => p[0]);
+    const allMA = pc.hist.map((_, i) => i < 9 ? null : +(pc.hist.slice(i - 9, i + 1).reduce((a, b) => a + b[1], 0) / 10).toFixed(3));
+    const tailN = Math.min(60, allD.length);
+    const ds = allD.slice(-tailN), sRaw = pc.hist.map(p => p[1]).slice(-tailN), sMA = allMA.slice(-tailN);
+    const chPc = makeChart('ch-pc-ma10');
+    if (chPc) chPc.setOption({
+      tooltip: { ...TIP, trigger: 'axis', valueFormatter: v => v == null ? '—' : Number(v).toFixed(3) },
+      legend: { textStyle: { color: t.text }, top: 0, data: ['总 Put/Call', '10 日均值'] },
+      grid: { left: 40, right: 52, top: 30, bottom: 24 },
+      xAxis: { type: 'category', data: ds, ...AX },
+      yAxis: { type: 'value', scale: true, ...AX },
+      series: [
+        { name: '总 Put/Call', type: 'line', data: sRaw, showSymbol: false, lineStyle: { color: t.gold, width: 1, type: 'dotted' }, itemStyle: { color: t.gold } },
+        { name: '10 日均值', type: 'line', data: sMA, showSymbol: false, lineStyle: { color: t.ink, width: 1.8 }, itemStyle: { color: t.ink },
+          markLine: { silent: true, symbol: 'none', label: { fontSize: 10, color: t.text },
+            data: [{ yAxis: pcTh[0], lineStyle: { color: t.down, type: 'dashed' }, label: { formatter: '极低 ≤' + pcTh[0] } },
+                   { yAxis: pcTh[1], lineStyle: { color: t.up, type: 'dashed' }, label: { formatter: '极高 ≥' + pcTh[1] } }] } }
+      ]
+    });
+  } else if (pcChartEl) pcChartEl.style.display = 'none';
+  if ($('pb-pc-note')) $('pb-pc-note').textContent = pc.note || '';
+
+  /* 当前组合信号 */
+  const sig = P.signals || {}, sCfg = sig.config || {}, cur = sig.current || {};
+  const cSpxSig = cur.spx || {}, cNdxSig = cur.ndx || {};
+  const sLb = { met: '已满足', unmet: '未满足', no_data: '数据未齐（暂停判定）' };
+  if ($('pb-sig-box')) $('pb-sig-box').innerHTML =
+    `<div class="sb-t">当前组合信号（SPX 视角）：${sLb[cSpxSig.status] || '数据未齐'} · NDX 视角：${sLb[cNdxSig.status] || '数据未齐'}</div>
+     <div class="sb-b">${sCfg.desc || ''}。SPX 满足 ${cSpxSig.met_count ?? '—'}/${cSpxSig.enabled_count ?? '—'} 项（缺失 ${cSpxSig.missing_count || 0} 项）。规则：${sig.policy || ''}</div>`;
+  const opTxt = o => ({ '>': '>', '>=': '≥', '<': '<', '<=': '≤', '↑': '上穿' }[o] || o || '—');
+  const sigRows = [];
+  [['spx', 'SPX'], ['ndx', 'NDX']].forEach(([k, lab]) => {
+    (cur[k]?.items || []).forEach(it => {
+      sigRows.push(`<tr><td>${lab}</td><td style="text-align:left">${it.label}</td><td>${it.value == null ? '—' : it.value}</td>
+        <td style="text-align:left;color:var(--ink2)">${opTxt(it.op)} ${it.level}${it.unit || ''}</td><td>${pill(it.state, '已满足')}</td></tr>`);
+    });
+  });
+  if ($('pb-sig-table')) $('pb-sig-table').innerHTML =
+    '<tr><th>视角</th><th>启用条件</th><th>当前值</th><th>触发规则</th><th>单条状态</th></tr>' + sigRows.join('');
+  const cat = sig.catalog || [];
+  const btN = cat.filter(x => x.backtestable).length;
+  if ($('pb-sig-cat')) $('pb-sig-cat').textContent =
+    `条件库共 ${cat.length} 项（市场情绪 / 价格回撤 / 技术指标 / 波动率分位 / 市场宽度 / 市场压力），其中 ${btN} 项有 10 年日频历史可回测。` +
+    '市场宽度、VIX/VIX3M 期限比、HY OAS、Put/Call 仅列扩展目录，未纳入默认组合，以保证当前信号与历史回测条件完全一致。';
+
+  renderPbBacktest(P);
+}
+
+function renderPbBacktest(P) {
+  P = P || PB_LAST;
+  if (!P || !P.backtest) return;
+  const B = P.backtest, results = B.results || {}, presets = B.presets || [];
+  const isSpx = PB_BT_KEY !== 'ndx';
+  const bS = $('pb-bt-btn-spx'), bN = $('pb-bt-btn-ndx');
+  if (bS && bN) {
+    bS.className = 'dbtn' + (isSpx ? ' dbtn-pri' : '');
+    bN.className = 'dbtn' + (!isSpx ? ' dbtn-pri' : '');
+    bS.onclick = () => { PB_BT_KEY = 'spx'; renderPbBacktest(); };
+    bN.onclick = () => { PB_BT_KEY = 'ndx'; renderPbBacktest(); };
+  }
+  const sp = (B.span || {})[isSpx ? 'spx' : 'ndx'] || {};
+  if ($('pb-bt-span')) $('pb-bt-span').textContent =
+    `回测区间 ${sp.signal_start || '—'} → ${sp.end || '—'}（${sp.window_days || '—'} 个交易日；预热起点 ${sp.data_start || '—'}）`;
+
+  const hKeys = ['21', '63', '126', '252'];
+  const hLabels = { '21': '1 个月（21 交易日）', '63': '3 个月（63 交易日）', '126': '6 个月（126 交易日）', '252': '1 年（252 交易日）' };
+  const hCell = s => {
+    s = s || {};
+    if (!s.n) return `<div>—</div><div style="font-size:11px;color:var(--ink3)">满期 n=0${s.pending_n ? ` · 未满 ${s.pending_n}` : ''}</div>`;
+    return `<div><b class="${cls(s.median_pct)}">${sgn(s.median_pct)}${fmt(s.median_pct)}%</b> <span style="font-size:11px;color:var(--ink3)">中位</span></div>
+      <div style="font-size:11px;color:var(--ink3)">均 ${sgn(s.avg_pct)}${fmt(s.avg_pct)}% · 上涨占比 ${fmt(s.win_pct, 1)}%</div>
+      <div style="font-size:11px;color:var(--ink3)">n=${s.n}${s.pending_n ? ` · 未满剔除 ${s.pending_n}` : ''}</div>`;
+  };
+  const rows = presets.map(p => {
+    const r = ((results[isSpx ? 'spx' : 'ndx']) || {})[p.key] || {};
+    const m = r.max_dd_1y || {};
+    return `<tr><td>${p.name}<div style="font-size:11px;font-weight:400;color:var(--ink3)">${p.mode === 'all' ? '全部满足' : `至少满足 ${p.min} 项`} · ${(r.first_trigger || '—')} ～ ${(r.last_trigger || '—')}</div></td>
+      <td>${r.n_triggers ?? 0}</td>
+      ${hKeys.map(k => `<td>${hCell((r.horizons || {})[k])}</td>`).join('')}
+      <td><div>${m.n ? `<b>${fmt(m.avg_pct)}%</b> <span style="font-size:11px;color:var(--ink3)">均</span>` : '—'}</div>
+        <div style="font-size:11px;color:var(--ink3)">${m.n ? `中位 ${fmt(m.median_pct)}% · ` : '满期 '}n=${m.n}${m.pending_n ? ` · 未满 ${m.pending_n}` : ''}</div></td></tr>`;
+  }).join('');
+  if ($('pb-bt-table')) {
+    $('pb-bt-table').style.minWidth = '980px';
+    $('pb-bt-table').innerHTML =
+      `<tr><th>预设（去重后触发）</th><th>触发次数</th>${hKeys.map(k => `<th>${hLabels[k]}</th>`).join('')}<th>1 年最大续跌（跌幅幅度）</th></tr>` + rows;
+  }
+  const R = B.rules || {};
+  if ($('pb-bt-note')) $('pb-bt-note').textContent =
+    [R.price_basis, R.asset_vol_map && (isSpx ? R.asset_vol_map.spx : R.asset_vol_map.ndx), R.dedup, R.missing, R.maturity, R.max_dd, R.scope].filter(Boolean).join('；') +
+    '。样本 <20 次的预设统计波动大，历史表现不代表未来收益。';
+}
+
 function renderAll(DATA) {
   LAST = DATA;
   refreshPalette();
@@ -1097,6 +1366,8 @@ function renderAll(DATA) {
   /* ⑪ 冲击诊断 */
   renderShock(DATA.shock);
   renderChecklist(DATA.checklist);
+  /* ⑪ 回调观察与信号验证 */
+  renderPullback(DATA.pullback);
 
   /* ⑤ 收益率曲线 */
   const R = DATA.rates;
