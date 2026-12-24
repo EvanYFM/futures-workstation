@@ -541,6 +541,102 @@ $('etf-list').innerHTML = DATA.etf_top.map(e =>
   }
 })();
 
+// ── 跨市场排雷与共振评分（每日自动产出，缺失时整块隐藏） ──
+(function renderCrossResonance() {
+  const box = $('cross-block');
+  if (!box) return;
+  const cr = DATA.cross_resonance;
+  if (!cr || !Array.isArray(cr.landmine)) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sgnTxt = (v, d = 2) => (v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d));
+  const clsTxt = v => (v > 0 ? 'up' : v < 0 ? 'down' : '');
+
+  $('cr-sub').textContent = `规则 ${cr.rubric_version || 'pr_v1'} · ICS叙事档案截止 ${(cr.ics || {}).day || '—'}${(cr.ics || {}).cache_stale ? '(缓存回退)' : ''}`;
+  const usEnv = ((cr.overseas_meta || {}).us_env) || {};
+  const usTxt = Object.values(usEnv).map(u => `${escH(u.name)} ${sgnTxt(u.pct)}%（美东 ${escH(u.bar_date)} 收盘）`).join(' · ');
+  $('cr-gate').innerHTML = `<b>闸门纪律：</b>${escH(cr.gate_note || '—')}<br>` +
+    `<b>时点纪律：</b>${escH(((cr.overseas_meta || {}).us_cutoff_rule) || '')}；${escH(((cr.overseas_meta || {}).non_us_rule) || '')}。` +
+    (usTxt ? `<br><b>隔夜美股环境注脚（仅参考，不计入亚太组海外分）：</b>${usTxt}` : '');
+
+  $('cr-rule').innerHTML = '评分满分 100：海外 40 分（海外样本上涨广度 0–20 + 相对本土基准平均超额 0–20），A股承接 60 分（A股红盘率 0–20 + 平均涨幅 0–20 + 主力净流入正负 0–20）。' +
+    'A股样本不足 3 只的组标「小样本组」单列、不计入下方主胜率；「叙事热度」取自 ICS 故事分中位数（衡量催化强弱，非公司好坏），「博弈风险」取自公司否认/零收入/妖股等证伪特征。';
+
+  const groups = Array.isArray(cr.resonance_groups) ? cr.resonance_groups : [];
+  const gRows = groups.map(g => {
+    const sigCol = g.signal.indexOf('双强共振') >= 0 && g.signal.indexOf('小样本') < 0 ? 'up' : (g.signal.indexOf('外强内弱') >= 0 ? 'down' : '');
+    const ovDetail = (g.ov_top || []).map(o => `<div>${escH(o.sym)} ${escH(o.co)}：当日 ${sgnTxt(o.pct)}%，超额 ${sgnTxt(o.excess)}%（基准 ${escH(o.bench_name)}，${escH(o.bar_date)}）</div>`).join('');
+    return `<tr>
+      <td><b>${escH(g.group)}</b><br><span class="mini">A股样本 n=${g.cn_n}</span></td>
+      <td>${g.ov_count ? `红盘 ${g.ov_up_ratio}% · 均超额 <b class="${clsTxt(g.ov_excess_mean)}">${sgnTxt(g.ov_excess_mean)}%</b><br><span class="mini">样本${g.ov_count}只 · 截止 ${escH((g.ov_bar_dates || []).join('/') || '—')}</span>` : '<span class="mini">无海外成分样本</span>'}</td>
+      <td>均涨 <b class="${clsTxt(g.cn_ret_mean)}">${sgnTxt(g.cn_ret_mean)}%</b> · 红盘 ${g.cn_up_ratio}%<br><span class="mini">主力净（腾讯口径）${sgnTxt(g.cn_flow_sum)} 亿${(g.cn_zt_names || []).length ? ' · 涨停：' + escH(g.cn_zt_names.join('、')) : ''}</span></td>
+      <td class="num">海外 ${g.ov_score == null ? '—' : g.ov_score}/40<br>A股 ${g.cn_score}/60</td>
+      <td class="${sigCol}"><b>${escH(g.signal)}</b></td>
+      <td>${escH(g.story_tier || '—')}<br><span class="mini">${escH(g.spec_risk || '—')}（故事分中位 ${g.s_med == null ? '—' : g.s_med}）</span></td>
+      <td>${ovDetail ? `<details><summary>海外代表股</summary><div class="mini" style="line-height:1.6">${ovDetail}</div></details>` : '—'}</td>
+    </tr>`;
+  }).join('');
+  $('cr-group-table').innerHTML = `<thead><tr><th>主题组</th><th>海外表现（实测收盘）</th><th>A股样本当日表现</th><th>分项得分</th><th>共振信号</th><th>叙事热度 / 博弈风险</th><th>明细</th></tr></thead><tbody>${gRows || '<tr><td colspan="7">—</td></tr>'}</tbody>`;
+
+  // 台账胜率表
+  const ls = cr.ledger_summary || { live_count: 0, all_count: 0 };
+  const useLive = ls.live_count > 0;
+  const st = (useLive ? (ls.live || {}) : (ls.all || {})) || {};
+  const sampleWarn = ls.live_count < 20 ? `<b>样本积累期提示：</b>无前视偏差实时信号日数目前为 <b>${ls.live_count}</b> 天（统计目标为组次），样本量达到约 20–30 组次前，任何胜率只作趋势观察，不构成因子有效性的证明。` : '';
+  const modeTxt = useLive
+    ? `下方为<b>无前视偏差实时样本</b>统计（信号于收盘后锁定，绝不事后修改）。`
+    : `当前尚未积累到收盘后实时样本，下方暂展示<b>含事后补录样例</b>的格式预览（补录记录 live=False，已在后台单列，不混入未来正式胜率）。`;
+  $('cr-stats-note').innerHTML = `${modeTxt}考核口径：T 日收盘出信号，次日（T+1）开盘价为可成交买入点；「T+1开盘买」= T+1 开盘→收盘，同时对比同期沪深300 超额；T+3/T+5 为 T 收盘至第3/5个交易日收盘。累计台账共 ${ls.all_count} 日记录。${sampleWarn}`;
+
+  const fmtC = (o, key, exKey) => {
+    if (!o || !o[key]) return '—';
+    const b = o[key];
+    if (!b || !b.n) return '<span class="mini">—</span>';
+    return `<b class="${clsTxt(b.avg)}">${b.win}%</b>（n=${b.n}）<br><span class="mini">均 ${sgnTxt(b.avg)}%${b.avg_ex != null ? ' / 超额 ' + sgnTxt(b.avg_ex) + '%' : ''}</span>`;
+  };
+  const mergedRows = {};
+  Object.keys(st.by_signal || {}).forEach(k => { mergedRows[k] = st.by_signal[k]; });
+  Object.keys(st.dual_cross || {}).forEach(k => { mergedRows['〔交叉〕' + k] = st.dual_cross[k]; });
+  Object.keys(st.by_spec_risk || {}).forEach(k => { mergedRows['〔博弈风险〕' + k] = st.by_spec_risk[k]; });
+  const sHtml = Object.keys(mergedRows).map(k => {
+    const r = mergedRows[k];
+    return `<tr><td>${escH(k)}</td><td>${fmtC(r, 't1_oc')}</td><td>${fmtC(r, 't1_cc')}</td><td>${fmtC(r, 't3_cc')}</td><td>${fmtC(r, 't5_cc')}</td></tr>`;
+  }).join('');
+  $('cr-stats-table').innerHTML = `<thead><tr><th>信号 / 风险分层</th><th>T+1 开盘买→收盘<br><span class="mini">胜率(n)/均收益/超额</span></th><th>T+1 收盘→收盘</th><th>T+3 收盘</th><th>T+5 收盘</th></tr></thead><tbody>${sHtml || '<tr><td colspan="5">台账积累中（下一交易日起自动回填 T+1 收益）</td></tr>'}</tbody>`;
+
+  // 排雷明细表
+  $('lm-count-hint').textContent = `共 ${cr.landmine.length} 只（涨停全量+流入TOP15去重）`;
+  $('lm-note').innerHTML = `规则：覆盖当日<b>全部涨停股 + 腾讯主力净流入 TOP15</b>，本地硬规则（炸板≥4次、高换手、亏损/高估值、高位连板）每日必查；若命中 ICS 168 档案，附加 ICS 证伪结论与来源链接。` +
+    `<span class="mini">注意：ICS 的「故事分 s」是题材吸引力评分而非公司质量分（故银行股 s=2 与妖股 s=3 含义不同，本表分开列示）；ICS 文本由 AI 整理，展开可核对英文原文与新闻出处。</span>`;
+  const lmRows = cr.landmine.map(x => {
+    const tagsAll = [];
+    (x.flags || []).forEach(f => tagsAll.push(f));
+    (x.risk_tags || []).forEach(t => tagsAll.push(t));
+    const tagHtml = tagsAll.length
+      ? tagsAll.map(t => `<span class="cc-tag ${/低纯度|妖股|亏损|监管|否认|分歧|炸板|高换手/.test(t) ? 'neg' : ''}" style="display:inline-block;margin:1px 3px 1px 0">${escH(t)}</span>`).join('')
+      : '<span class="mini">价量硬规则未触发高风险项（仍需结合公告自查）</span>';
+    const icsLine = x.in_ics
+      ? `<div class="mini" style="margin-top:3px">ICS收录 · ${escH(x.ics_purity || '')} · 故事分 ${x.ics_s == null ? '—' : x.ics_s} · 组：${escH((x.ics_group || '').split('(')[0])}</div>`
+      : `<div class="mini" style="margin-top:3px">未入 ICS 168 档案（仅本地价量排雷）</div>`;
+    const ovHtml = (x.map_ov || []).length
+      ? x.map_ov.map(o => `<div class="mini">${escH(o.co.split(' ')[0])}(${escH(o.sym)}) <b class="${clsTxt(o.pct)}">${sgnTxt(o.pct)}%</b> 超额${sgnTxt(o.excess)}%</div>`).join('')
+      : '<div class="mini">—</div>';
+    const links = (x.ics_src || []).map(s => `<div><a href="${escH(s.url)}" target="_blank" rel="noopener noreferrer">原始来源（${escH(s.date || '')}）↗</a></div>`).join('');
+    const detailInner = x.in_ics
+      ? `<div><b>why（性质）：</b>${escH(x.ics_why || '')}</div><div style="margin-top:4px"><b>push（证伪）：</b>${escH(x.ics_push || '—')}</div>` +
+        (x.ics_next ? `<div class="mini" style="margin-top:4px">next：${escH(x.ics_next)}</div>` : '') + (links ? `<div class="mini" style="margin-top:4px">${links}</div>` : '')
+      : `<div class="mini">${escH(x.proof_brief || '未收录于 ICS 档案，建议查看公司公告与龙虎榜确认上涨驱动。')}</div>`;
+    return `<tr>
+      <td><b>${escH(x.name)}</b> <span class="mini">${escH(x.num)}</span><br><span class="mini">${escH(x.src_tags.join(' / '))}${x.concepts && x.concepts.length ? ' · ' + escH(x.concepts.slice(0, 2).join('/')) : ''}</span></td>
+      <td><b class="${clsTxt(x.zdf)}">${sgnTxt(x.zdf)}%</b> · 主力净 <b class="${clsTxt(x.main_yi)}">${sgnTxt(x.main_yi)}亿</b><br><span class="mini">${x.lbc ? x.lbc + '板 · ' : ''}炸板${x.zb_cnt || 0}次 · 换手${x.hsl == null ? '—' : x.hsl + '%'}${x.pe == null ? '' : ' · PE ' + x.pe}</span></td>
+      <td style="max-width:260px">${tagHtml}${icsLine}</td>
+      <td style="min-width:175px"><div class="mini"><b>${escH(x.map_type)}</b></div>${ovHtml}<div class="mini">${x.map_ov && x.map_ov.length ? '截止 ' + escH(x.map_ov[0].bar_date) : escH(x.map_note || '')}</div></td>
+      <td style="min-width:170px"><details><summary>证伪原文与来源</summary><div class="mini" style="margin-top:4px;line-height:1.6">${detailInner}</div></details></td>
+    </tr>`;
+  }).join('');
+  $('lm-table').innerHTML = `<thead><tr><th>个股</th><th>价量与资金</th><th>中文风险标签 / ICS定性</th><th>海外映射与海外实测涨跌</th><th>证伪详情</th></tr></thead><tbody>${lmRows}</tbody>`;
+})();
+
 // 页脚来源与标题标签按当期真实口径生成
 (function renderFootAndTags() {
   const st = (DATA.fund_flow && DATA.fund_flow.today) ? DATA.fund_flow.today : {};

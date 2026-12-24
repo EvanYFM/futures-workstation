@@ -437,7 +437,7 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
 <!-- ═══════════ ⑨ 短线情绪与杠杆资金 ═══════════ -->
 <section>
   <div class="sec-head"><h2>短线情绪与杠杆资金</h2><span class="tag">Limit-Up Pool · Margin Trading · ETF</span></div>
-  <div class="sec-desc" data-desc="emotion">涨停池为交易所口径（含连板数 / 封板时间 / 炸板统计）；两融余额沪市为 10-09、深市为 10-08（T+1 披露）；ETF 为股票 / 债券型成交榜（剔除货币型）。</div>
+  <div class="sec-desc" data-desc="emotion">涨停池为东方财富涨停池口径（含连板数 / 封板时间 / 炸板统计，已剔除停牌异常行）；两融余额为 T+1 披露口径；ETF 榜已剔除货币型。</div>
 
   <div class="cards c4" id="zt-cards"></div>
 
@@ -451,6 +451,29 @@ h3.blk .hint{font-weight:400;color:var(--ink3);font-size:12px}
       <div class="k"><span>封板节奏与炸板</span></div>
       <div id="seal-stats" class="mini-table"></div>
       <div id="dt-names-list" class="dt-names-list"></div>
+    </div>
+  </div>
+
+  <div id="cross-block" style="display:none">
+    <h3 class="blk" style="margin-top:20px">涨停与流入榜自动排雷 · 跨市场共振与前瞻验证 <span class="hint" id="cr-sub"></span></h3>
+    <div class="sig-box" id="cr-gate" style="margin-top:6px"></div>
+
+    <div class="card" style="margin-top:10px">
+      <div class="k"><span>跨市场共振评分（pr_v1 规则 · 海外采用 Yahoo 真实收盘，非第三方滞后档案涨幅）</span></div>
+      <div class="mini" style="margin-top:4px" id="cr-rule"></div>
+      <div style="overflow-x:auto;margin-top:8px"><table class="attr-table" id="cr-group-table" style="margin-top:0"></table></div>
+    </div>
+
+    <div class="card" style="margin-top:10px">
+      <div class="k"><span>共振评分前瞻收益台账（检验「双重确认」真实胜率）</span></div>
+      <div class="mini" style="margin-top:4px" id="cr-stats-note"></div>
+      <div style="overflow-x:auto;margin-top:6px"><table class="attr-table" id="cr-stats-table" style="margin-top:0"></table></div>
+    </div>
+
+    <div class="card" style="margin-top:10px">
+      <div class="k"><span>涨停全量 + 主力净流入 TOP15 自动排雷明细</span><span class="hint" id="lm-count-hint"></span></div>
+      <div class="mini" style="margin-top:4px" id="lm-note"></div>
+      <div style="overflow-x:auto;margin-top:6px"><table class="attr-table" id="lm-table" style="margin-top:0"></table></div>
     </div>
   </div>
 
