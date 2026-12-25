@@ -1,5 +1,7 @@
 # A 股仪表盘盘后更新任务书
 
+> ⏸ **状态（2026-12-25 起）**：日更调度已暂停；当前只维护周报（见 [ashare-weekly-task.md](ashare-weekly-task.md)）。本任务书与链路原样保留，恢复方式：把 automation「A股每日收盘仪表盘（工作日19:00·原四件套）」状态改回 ACTIVE。
+
 > 派工：更新 A 股 YYYYMMDD 盘后数据，核对资金口径与参与者数据，生成快照和研判，并按本次授权交付。接手时先确认生产脚本位置（本仓 `a-share/pipeline/` 为稳定脚本镜像，生产工作区为本地 `a-share-reports/`）。
 > 日期与时刻一律 Asia/Shanghai。
 
