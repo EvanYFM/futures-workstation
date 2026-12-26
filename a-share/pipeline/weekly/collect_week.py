@@ -180,7 +180,8 @@ try:
                               "sortTypes": "-1", "pageSize": 40, "pageNumber": 1},
                       headers={"User-Agent": "Mozilla/5.0", "Referer": "https://data.eastmoney.com/"}, timeout=20)
     rows = (rr.json().get("result") or {}).get("data") or []
-    mm = {str(r["DIM_DATE"])[:10]: r for r in rows}
+    # 跳过尚未填充的空值行（如 T+1 当日行已出现但 RZYE=None）
+    mm = {str(r["DIM_DATE"])[:10]: r for r in rows if r.get("RZYE") is not None and r.get("RZRQYE") is not None}
     cand = sorted(k for k in mm if k <= week_days[-1])
     before_wk = sorted(k for k in mm if k < week_days[0])
     if cand and before_wk:
