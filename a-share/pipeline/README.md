@@ -51,9 +51,9 @@ $PY tools/write_run.py 20261214 --stage publish --status ok --publish-commit <sh
 ```json
 {
   "date": "YYYYMMDD", "runId": "…", "tz": "Asia/Shanghai", "retrospective": false,
-  "startedAt": "…", "finishedAt": "…",
+  "started_at": "…", "finished_at": "…", "retrospective": false,
   "sla": {"start":"19:00","target":"20:30","limit":"21:30","deliveredAt":"…","met":true,"completeness":"full|partial"},
-  "stages":  [{"name":"collect","status":"ok|degraded|fail|skip","endedAt":"…","secondsSincePrev":123,"note":"…"}],
+  "stages":  [{"stage":"collect","status":"ok|degraded|fail|skip","at":"ISO时间","note":"…","sources":[],"degraded":[]}],
   "sources": [{"name":"东财涨停池","status":"ok","retries":0}],
   "degraded":["…"], "publish":{"commit":"…","liveUrl":"…","liveVerifiedAt":"…"}
 }
@@ -63,3 +63,9 @@ $PY tools/write_run.py 20261214 --stage publish --status ok --publish-commit <sh
 
 - `RUNBOOK.md` / `HANDOFF.md` / `AGENTS.md` / `DATA_SOURCES_TIMING.md`：位于生产工作区根，`AGENTS.md` 为现役执行清单。
 - `data/daily/<date>/`、`data/participants/`：原始数据与份额库，属工作区私有，不入公开仓。
+
+## 2026-12-25 补发记录（最后一期日度快照）
+
+- 2026-12-27 应用户要求用日更全量链补发 12-25 快照（`a-share/data/snapshots/20261225.json`），事后补跑日志见 `a-share/data/runs/20261225.json`（`retrospective: true`，不计入日更 SLA）。样本见 `samples/{calc,assemble,assemble2}_20261225.py`。
+- 同步修复：`collect_data.py` 第12段在新浪指数快照缺失时不再直接抛错中断；`patch_daily.py` 的 `ext_benchmarks.etf_official` 改为按 `prev_share_date` 是否为前一交易日自动判定全口径并给出对应 `note`。
+- 口径：北向圣诞休市（0亿，曲线保留至前一交易日）、两融 T+1=12-24、ETF 官方与自建汪汪队均为沪深 T 日全口径。

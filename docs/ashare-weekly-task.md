@@ -1,6 +1,7 @@
 # A 股周报任务书（周更·替代日更）
 
 > 2026-12-25 起：**日更仪表盘调度暂停**（可随时恢复，见 §5），改由本任务每周六 09:00 产出**上一完整交易周**的 A 股周报。
+> 补充（2026-12-27）：用户要求补发的 **12-25 日报**已用日更全量链生成并上线（`a-share/data/snapshots/20261225.json`），为最后一期日度快照；日更调度维持 PAUSED。2026-W52 周报已于 12-26 发布；下一期周报为 **2026-W53**（覆盖 2026-12-28~12-31 四个交易日，1 月 1 日元旦休市），由周更任务于 **2027-01-02（周六）09:00** 自动执行。
 > 目录：`C:\Users\29266\WorkBuddy\已有网站优化\a-share-weekly\`；脚本镜像：本仓 [`a-share/pipeline/weekly/`](../a-share/pipeline/weekly/)；线上归档：[`a-share/weekly/`](https://evanyfm.github.io/futures-workstation/a-share/weekly/)。
 
 ## 1. 产出物

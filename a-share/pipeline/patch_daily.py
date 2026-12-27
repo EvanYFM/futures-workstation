@@ -51,9 +51,10 @@ ext = {
     "margin_percentile": dict(P.get("margin_balance", {})),
     "futures_basis": {k: dict(v) for k, v in P.get("basis", {}).items() if isinstance(v, dict)},
     "etf_official": {
-        "official_net_yi": sz_net,
+        "official_net_yi": round(sz_net + sh_net, 2),
         "summary_site_net_yi": round((EO.get("summary") or {}).get("all_net_yi") or 0, 2),
         "sz_net_yi": sz_net,
+        "sh_net_yi": sh_net,
         "official_trade_date": DATE,
         "coverage": (EO.get("summary") or {}).get("coverage"),
         "ratio": round((EO.get("summary") or {}).get("ratio") or 0, 2),
@@ -61,12 +62,24 @@ ext = {
                  "tail_ratio": round(x.get("tail_ratio") or 0, 3),
                  "ratio": round(x.get("ratio") or 0, 3), "huijin_yi": x.get("huijin_yi")} for x in top],
         "days30": EO.get("days30", []),
-        "note": ("官方披露份额差分·逐项加总。当日可确认部分=深市%d只逐项加总%.2f亿；沪市为T-1口径（当日T日未披露）。"
-                 "站方summary.all_net_yi=%.2f含沪市，引用须逐项加总。沪市T日官方值于次一交易日补记："
-                 "若届时沪市合计为%+.2f亿，则全口径=%.2f亿"
-                 % (len(sz), sz_net, (EO.get("summary") or {}).get("all_net_yi") or 0, sh_net, sz_net + sh_net)),
+        "note": "",
     },
 }
+# 按实际 prev_share_date 判定沪市是否已披露 T 日份额（避免补跑/次日跑时误写「沪市为T-1」）
+_sh_all_t = bool(sh) and all(str(x.get("prev_share_date")) in (PREV, DATE) for x in sh if x.get("net_yi") is not None)
+if _sh_all_t:
+    ext["etf_official"]["note"] = (
+        "官方披露份额差分·逐项加总：沪深 items 的 prev_share_date 均为 %s（即 T-1 基准日），对应 基准→%s 单日差分，属当日 T 日全口径——"
+        "沪%d只%+.2f亿 + 深%d只%+.2f亿 = 合计%+.2f亿（逐项加总覆盖%d只）。"
+        "站方 summary.all_net_yi=%.2f亿仅覆盖其口径内%d只，两者覆盖范围不同，并列展示不混加。"
+        % (PREV, DATE, len(sh), sh_net, len(sz), sz_net, sz_net + sh_net, len(sh) + len(sz),
+           (EO.get("summary") or {}).get("all_net_yi") or 0, (EO.get("summary") or {}).get("coverage")))
+else:
+    ext["etf_official"]["note"] = (
+        "官方披露份额差分·逐项加总。深市%d只基准为前一交易日→T日加总%+.2f亿；沪市部分 prev_share_date 早于前一交易日（含 T-1 份额），"
+        "故 official_net_yi 仅计可确认的深市当日口径；全量差分参考（沪%+.2f+深%+.2f=%+.2f亿）含沪市滞后项，不单独作为当日全口径。站方 summary.all_net_yi=%.2f亿（覆盖%d只）。"
+        % (len(sz), sz_net, sh_net, sz_net, sz_net + sh_net,
+           (EO.get("summary") or {}).get("all_net_yi") or 0, (EO.get("summary") or {}).get("coverage")))
 FB = ext["futures_basis"]
 if FB:
     ext["futures_basis"]["note"] = (
@@ -89,15 +102,24 @@ try:
 except Exception as e:
     print("WARN indices prev/turnover:", str(e)[:80])
 
-# 行业字段
-FLOW_SRC = "数据宝《主力资金流向日报》%s（%s行业净流入/%s行业净流出）" % (
-    DATE[4:6] + "-" + DATE[6:],
-    sum(1 for x in C.get("industries", []) if (x.get("flow") or 0) > 0),
-    sum(1 for x in C.get("industries", []) if (x.get("flow") or 0) < 0))
-for r in data.get("industries", []):
-    r.setdefault("src", "数据宝")
-    r.setdefault("pct_src", "申万官网")
-    r.setdefault("flow_src", FLOW_SRC)
+# 行业字段（flow 仅数据宝口径；pct 为申万官网口径）
+_st = C.get("stcn_flow") or {}
+_db_main = _st.get("main")
+_db_in_n = _st.get("inflow_n")
+_db_out_n = _st.get("outflow_n")
+if _db_main is not None:
+    FLOW_SRC = "数据宝《资金流向日报》%s（%s行业净流入/%s行业净流出·申万一级flow）" % (
+        DATE[4:6] + "-" + DATE[6:], _db_in_n, _db_out_n)
+    for r in data.get("industries", []):
+        r["src"] = "数据宝"
+        r["pct_src"] = "申万官网"
+        r["flow_src"] = FLOW_SRC
+else:
+    FLOW_SRC = "数据宝《资金流向日报》当日未发布或限流未取得（flow=—不估填）·涨跌pct为申万官网口径"
+    for r in data.get("industries", []):
+        r["src"] = "申万官网(涨跌)"
+        r["pct_src"] = "申万官网"
+        r["flow_src"] = FLOW_SRC
 
 # 两融
 mg = data.setdefault("margin", {})
@@ -122,17 +144,20 @@ if up + dn + fl:
                        % (up, dn, round(up / (up + dn + fl) * 100, 2), mk.get("total_amt"),
                           mk.get("limit_up", 0), mk.get("limit_down_pool_em", 0), mk.get("up_ind_cnt", 0)))
 
-# 风格制度（申万代理口径）
+# 风格制度（申万代理口径）：仅当 assemble 未写入时兜底生成，禁止覆盖 assemble 的当日结论
 CIT = {s["name"]: s for s in C.get("citics_styles", [])}
 sr = data.setdefault("style_regime", {})
 if CIT:
     order = sorted(CIT.items(), key=lambda kv: -(kv[1].get("pct") or -99))
-    sr["regime"] = "风格当日排序: " + " > ".join("%s%+.2f%%" % (k, v.get("pct") or 0) for k, v in order)
-    sr["conclusion"] = ("申万风格代理当日：%s；60日维度 %s"
-                        % (" / ".join("%s%+.2f%%" % (k, v.get("pct") or 0) for k, v in CIT.items()),
-                           " / ".join("%s%+.2f%%" % (k, v.get("r60") or 0) for k, v in CIT.items())))
+    sr.setdefault("regime", "风格当日排序: " + " > ".join("%s%+.2f%%" % (k, v.get("pct") or 0) for k, v in order))
+    sr.setdefault("conclusion", ("申万风格代理当日：%s；60日维度 %s"
+                                 % (" / ".join("%s%+.2f%%" % (k, v.get("pct") or 0) for k, v in CIT.items()),
+                                    " / ".join("%s%+.2f%%" % (k, v.get("r60") or 0) for k, v in CIT.items()))))
 sr.setdefault("note", "风格判定基于当日宽基/风格指数与申万风格指数代理；中信五风格官方序列停更后由代理点替代")
-sr.setdefault("report", REF.get("style_regime", {}).get("report", []))
+if not sr.get("report") or len(sr.get("report")) < 2:
+    sr["report"] = [{"body": "窗口=30/60日"},
+                    {"body": ("更新至%s（kp官方hist仍停更·当日为申万风格代理点：%s）"
+                              % (DATE_DASH, " / ".join("%s→%+.2f%%" % (k, (v.get("pct") or 0)) for k, v in CIT.items())))}]
 
 # 量能极值说明
 tp_ = data.setdefault("turnover_pct", {})
@@ -141,14 +166,21 @@ if "extreme_note" not in tp_:
                            % (tp_.get("n"), tp_.get("median"), tp_.get("p90"), tp_.get("today"),
                               tp_.get("percentile"), (tp_.get("today") or 0) - (tp_.get("prev_amt") or 0)))
 
-# 个股主力
+# 个股主力（腾讯 zljlr 汇总口径与数据宝个股段分开标注，严禁混写来源）
 csf = C.get("stock_flow", {})
 sf = data.setdefault("stock_flow", {})
+_stk_db = (csf.get("stcn_stocks") or {}) if csf else {}
 if csf:
     sf["in_gt1y"] = csf.get("in_count")
     sf["out_gt1y"] = csf.get("out_count")
-    sf["src"] = "数据宝个股主力榜（净流入超亿%s只/净流出超亿%s只）" % (csf.get("in_count"), csf.get("out_count"))
-sf.setdefault("src", "数据宝个股主力榜")
+    if _stk_db.get("in_total") is not None:
+        sf["src"] = ("in/out榜=腾讯个股主力净额(zljlr)汇总（净流入超亿%s只/净流出超亿%s只）；"
+                     "数据宝个股段并列：净流入%d只/超亿%d只、净流出超亿%d只（口径不同不可混加）"
+                     % (csf.get("in_count"), csf.get("out_count"),
+                        _stk_db.get("in_total"), _stk_db.get("in_gt1y"), _stk_db.get("out_gt1y")))
+    else:
+        sf["src"] = ("in/out榜=腾讯个股主力净额(zljlr)汇总（净流入超亿%s只/净流出超亿%s只）；数据宝个股段当日未取得"
+                     % (csf.get("in_count"), csf.get("out_count")))
 
 # 资金流 today 补充字段
 fft = data.get("fund_flow", {}).get("today", {})
@@ -158,6 +190,112 @@ if fft:
     fft.setdefault("tail_main", None)
     fft.setdefault("tail_hs300", None)
     fft.setdefault("main_in_note", "main_in/out=腾讯个股口径汇总；东财五档见 fetch_fund_flow_ak.py")
+
+# ---------------- 2b. 渲染契约数据增强（2026-12-23 B组） ----------------
+import pandas as _pd2
+
+# 宽基补 r30（模板展示 30D）
+for _b in data.get("broad_styles", []):
+    _h = _b.get("hist") or []
+    if len(_h) >= 31 and _h[0][1]:
+        _c0, _c1 = float(_h[-1][1]), float(_h[-31][1])
+        if _c1:
+            _b["r30"] = round((_c0 / _c1 - 1) * 100, 2)
+
+# fund_flow.days 统一补 main_em（东财全A口径），供近5日柱图同口径使用
+_em_map = {}
+_ff_em_p = os.path.join(OUT, "fund_flow_em.json")
+if os.path.exists(_ff_em_p):
+    try:
+        _fe = json.load(open(_ff_em_p, encoding="utf-8"))
+        for _d in (_fe.get("days") or []):
+            if _d.get("date") is not None and _d.get("main") is not None:
+                _em_map[_d["date"]] = _d["main"]
+    except Exception:
+        pass
+for _d in (data.get("fund_flow") or {}).get("days", []):
+    if _d.get("main_em") is None and _d.get("date") in _em_map:
+        _d["main_em"] = _em_map[_d["date"]]
+    _d.setdefault("main_em", None)
+
+# ths_cont 全量行业（原代码只取流入前24且把5日均除以3、缺 d3/d5）
+_t1p, _t3p, _t5p = (os.path.join(OUT, f"ths_flow_d{k}.csv") for k in (1, 3, 5))
+if all(os.path.exists(x) for x in (_t1p, _t3p, _t5p)):
+    _t1 = _pd2.read_csv(_t1p)
+    _t3 = _pd2.read_csv(_t3p)
+    _t5 = _pd2.read_csv(_t5p)
+    _m3 = dict(zip(_t3["行业"], _pd2.to_numeric(_t3["净额"], errors="coerce")))
+    _m5 = dict(zip(_t5["行业"], _pd2.to_numeric(_t5["净额"], errors="coerce")))
+    _cont = []
+    for _, _r in _t1.iterrows():
+        _nm = _r["行业"]
+        _v0 = _pd2.to_numeric(_pd2.Series([_r["净额"]]), errors="coerce").iloc[0]
+        _v3, _v5 = _m3.get(_nm), _m5.get(_nm)
+        if _v3 is None or _v5 is None or any(_pd2.isna(x) for x in (_v0, _v3, _v5)):
+            continue
+        _d0, _d3, _d5 = round(float(_v0), 2), round(float(_v3) / 3, 2), round(float(_v5) / 5, 2)
+        _st_val = 3 if (_d0 > 0 and _d3 > 0 and _d5 > 0) else (-3 if (_d0 < 0 and _d3 < 0 and _d5 < 0) else 0)
+        _cont.append({"name": _nm, "d0": _d0, "d1": _d0, "d3": _d3, "d5": _d5, "streak": _st_val})
+    data["ths_cont"] = _cont
+
+# limit_pool：跌停展示统一东财池口径，机器口径并列；附真封板率字段
+# ETF 成交榜剔除货币型后重取 TOP14（与榜名口径一致）
+_etf_p = os.path.join(OUT, "etf_sina.csv")
+if os.path.exists(_etf_p):
+    try:
+        _et = _pd2.read_csv(_etf_p)
+        _et["_amt"] = _pd2.to_numeric(_et["成交额"], errors="coerce") / 1e8
+        _mw = ("货币", "日利", "添益", "保证金")
+        _et = _et[~_et["名称"].astype(str).apply(lambda _n: any(k in _n for k in _mw))].dropna(subset=["_amt"])
+        data["etf_top"] = [{"name": r["名称"], "amt": round(float(r["_amt"]), 1), "pct": round(float(r["涨跌幅"]), 2)}
+                            for _, r in _et.sort_values("_amt", ascending=False).head(14).iterrows()]
+    except Exception:
+        pass
+
+LPd = data.setdefault("limit_pool", {})
+_lp_em_n = (data.get("market") or {}).get("limit_down_pool_em")
+if _lp_em_n is not None:
+    LPd["dt_pool_em"] = int(_lp_em_n)
+    LPd["dt_count"] = int(_lp_em_n)
+LPd["dt_count_machine"] = int(C.get("dt", {}).get("count") or LPd.get("dt_count") or 0)
+_pool_np = []
+for _row in (C.get("dt", {}).get("pool_names") or []):
+    try:
+        _pool_np.append("%s(%.2f%%)" % (_row[0], float(_row[1])))
+    except Exception:
+        continue
+if _pool_np:
+    LPd["dt_names_machine"] = LPd.get("dt_names") or []
+    LPd["dt_names"] = _pool_np
+_zb_p = os.path.join(OUT, "zb_pool.csv")
+if os.path.exists(_zb_p):
+    try:
+        _zbgc_n = int(len(_pd2.read_csv(_zb_p)))
+        LPd["zbgc_count"] = _zbgc_n
+        _ztc = LPd.get("zt_count") or 0
+        if _ztc + _zbgc_n > 0:
+            LPd["seal_rate_real"] = round(_ztc / (_ztc + _zbgc_n) * 100, 1)
+    except Exception:
+        pass
+
+# ---------------- 2c. 跨市场自动排雷与共振评分（2026-12-24 起每日自动执行） ----------------
+_cr_script = os.path.join(HERE, "cross_resonance.py")
+_cr_json = os.path.join(OUT, "cross_resonance.json")
+if os.path.exists(_cr_script):
+    import subprocess as _sp, sys as _sys
+    try:
+        _cp = _sp.run([_sys.executable, _cr_script, DATE], capture_output=True, text=True,
+                      timeout=300, encoding="utf-8", errors="replace")
+        print((_cp.stdout or "").strip())
+        if _cp.returncode != 0:
+            print("WARN cross_resonance 非0退出: " + (_cp.stderr or "")[-200:])
+    except Exception as _e:
+        print("WARN cross_resonance 调用异常: %s" % _e)
+if os.path.exists(_cr_json):
+    try:
+        data["cross_resonance"] = json.load(open(_cr_json, encoding="utf-8"))
+    except Exception as _e:
+        print("WARN cross_resonance.json 读取失败: %s" % _e)
 
 json.dump(data, open(os.path.join(OUT, "dashboard_data.json"), "w", encoding="utf-8"),
           ensure_ascii=False, default=str)
@@ -170,7 +308,8 @@ def keys_of(o, pre=""):
             s.add(pre + "." + k)
             s |= keys_of(v, pre + "." + k)
     elif isinstance(o, list) and o:
-        s |= keys_of(o[0], pre + "[]")
+        for _it in o:
+            s |= keys_of(_it, pre + "[]")
     return s
 
 
@@ -181,6 +320,6 @@ missing = [m for m in sorted(kr - kc) if not any(x in m for x in DYN)]
 print("patch %s | 参照 %s | 字段 CUR=%d REF=%d | 结构性缺失=%d" % (DATE, PREV, len(kc), len(kr), len(missing)))
 for m in missing[:20]:
     print("   MISS", m)
-print("ext_benchmarks: asof=%s 官方深市%.2f/沪市(T-1)%+.2f" % (ext["asof"], sz_net, sh_net))
+print("ext_benchmarks: asof=%s 官方逐项: 深%.2f/沪%+.2f" % (ext["asof"], sz_net, sh_net))
 if missing:
     sys.exit(1)

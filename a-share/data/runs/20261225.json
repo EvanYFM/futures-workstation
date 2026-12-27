@@ -1,0 +1,61 @@
+{
+ "date": "20261225",
+ "started_at": "2026-12-27T12:39:26",
+ "finished_at": "2026-12-27T12:53:30",
+ "stages": [
+  {
+   "stage": "collect",
+   "status": "degraded",
+   "at": "2026-12-27T12:53:30",
+   "note": "12-27补跑12-25采集（原日更已于12-25暂停）",
+   "sources": [
+    "zt_pool:ok:0",
+    "dt_pool:ok:0",
+    "fund_flow_ak:ok:0",
+    "external_benchmarks:ok:0",
+    "index_spot_sina:fallback_tx:1",
+    "databao_stcn:web_search_verified:1"
+   ],
+   "degraded": [
+    "akshare新浪指数快照失败→腾讯qt.gtimg.cn备源构建并核对3557.74",
+    "stcn直连HTTP405限流→独立搜索通道取4396317行业表并与申万逐行业核对"
+   ]
+  },
+  {
+   "stage": "build",
+   "status": "ok",
+   "at": "2026-12-27T12:53:30",
+   "note": "calc/assemble/assemble2/patch_daily/build_dashboard 完成，verify_daily --html PASS"
+  },
+  {
+   "stage": "publish_and_verify",
+   "status": "ok",
+   "at": "2026-12-27T13:05:00",
+   "note": "verify_daily --html PASS（结构性缺失0·HTML占位符0）；publish_snapshot 写入 snapshots/20261225.json 与 meta（56期）"
+  }
+ ],
+ "sla": {
+  "start": "19:00",
+  "target": "20:30",
+  "grace": "21:30",
+  "applicable": false,
+  "violation": "retrospective_backfill",
+  "note": "原日更自动化已于2026-12-25起暂停（用户转周度跟踪）。本期为用户于12-27要求的补发日报，不计入日更SLA连续达标统计。"
+ },
+ "mode": "full-chain",
+ "retrospective": true,
+ "target_trade_date": "20261225",
+ "actual_run_date": "2026-12-27",
+ "status": "ok",
+ "publish": {
+  "live_url": "https://evanyfm.github.io/futures-workstation/a-share/data/snapshots/20261225.json",
+  "commit": "见本文件所属 git 提交（git log -- a-share/data/runs/20261225.json）"
+ },
+ "notes": [
+  "两融T+1固定取2026-12-24（净额-7.4亿，融资余额21845.5亿）；12-25两融值周日东财未披露，未估填",
+  "北向12-25为圣诞节港股休市暂停交易（0亿），东财北向序列停在12-24属正常；曲线保留至12-24",
+  "汪汪队自建与站方官方24只均为沪深12-25全T日口径（base 20261224）：自建core+199.1亿、官方逐项合计+118.58亿；站方summary 51.49亿覆盖19只并列标注",
+  "数据宝31行业表取自stcn原文id 4396317（独立搜索通道），31行业涨跌幅与申万官网逐位核对一致",
+  "本日度快照为最后一期日度补发；自2026-W53（12-28~12-31）起仅按周更新周报与周度趋势归因"
+ ]
+}
