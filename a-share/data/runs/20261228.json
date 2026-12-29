@@ -4,12 +4,12 @@
  "tz": "Asia/Shanghai",
  "retrospective": false,
  "startedAt": null,
- "finishedAt": "2026-12-29T15:22:04+08:00",
+ "finishedAt": "2026-12-29T15:30:04+08:00",
  "sla": {
   "start": "19:00",
   "target": "20:30",
   "limit": "21:30",
-  "deliveredAt": "2026-12-29T15:22:04+08:00",
+  "deliveredAt": "2026-12-29T15:30:04+08:00",
   "met": true
  },
  "stages": [
@@ -19,14 +19,21 @@
    "endedAt": "2026-12-29T15:22:04+08:00",
    "secondsSincePrev": null,
    "note": ""
+  },
+  {
+   "name": "publish",
+   "status": "ok",
+   "endedAt": "2026-12-29T15:30:04+08:00",
+   "secondsSincePrev": 480,
+   "note": ""
   }
  ],
  "sources": [],
  "degraded": [],
  "publish": {
-  "commit": "8b097f0",
-  "pushedAt": "2026-12-29T15:22:04+08:00",
+  "commit": "857efd5",
+  "pushedAt": "2026-12-29T15:30:04+08:00",
   "liveUrl": "https://evanyfm.github.io/futures-workstation/a-share/data/snapshots/20261228.json",
-  "liveVerifiedAt": "2026-12-29T15:22:04+08:00"
+  "liveVerifiedAt": "2026-12-29T15:30:04+08:00"
  }
 }
