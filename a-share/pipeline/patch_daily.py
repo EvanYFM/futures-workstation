@@ -73,18 +73,25 @@ if _sh_all_t:
         "沪%d只%+.2f亿 + 深%d只%+.2f亿 = 合计%+.2f亿（逐项加总覆盖%d只）。"
         "站方 summary.all_net_yi=%.2f亿仅覆盖其口径内%d只，两者覆盖范围不同，并列展示不混加。"
         % (PREV, DATE, len(sh), sh_net, len(sz), sz_net, sz_net + sh_net, len(sh) + len(sz),
-           (EO.get("summary") or {}).get("all_net_yi") or 0, (EO.get("summary") or {}).get("coverage")))
+           (EO.get("summary") or {}).get("all_net_yi") or 0, (EO.get("summary") or {}).get("coverage") or 0))
 else:
     ext["etf_official"]["note"] = (
         "官方披露份额差分·逐项加总。深市%d只基准为前一交易日→T日加总%+.2f亿；沪市部分 prev_share_date 早于前一交易日（含 T-1 份额），"
         "故 official_net_yi 仅计可确认的深市当日口径；全量差分参考（沪%+.2f+深%+.2f=%+.2f亿）含沪市滞后项，不单独作为当日全口径。站方 summary.all_net_yi=%.2f亿（覆盖%d只）。"
         % (len(sz), sz_net, sh_net, sz_net, sz_net + sh_net,
-           (EO.get("summary") or {}).get("all_net_yi") or 0, (EO.get("summary") or {}).get("coverage")))
+           (EO.get("summary") or {}).get("all_net_yi") or 0, (EO.get("summary") or {}).get("coverage") or 0))
 FB = ext["futures_basis"]
 if FB:
     ext["futures_basis"]["note"] = (
         "年化贴水率%%（正=贴水·负=升水）·主力合约（站方口径244交易日年化）·260日序列分位——"
         + " / ".join("%s %.2f%%(%.1f分位)" % (k, v.get("today", 0), v.get("rank_pct", 0)) for k, v in FB.items() if isinstance(v, dict)))
+
+# 外部三站全失败保护（2026-12-29）：无官方明细且无期指贴水时继承前值并标注，避免空结构破坏键契约
+if not items and not P.get("basis"):
+    ext = dict(REF.get("ext_benchmarks") or {})
+    ext["asof"] = DATE_DASH
+    ext["note"] = "本期未取：外部三站（涨跌停分位/期指贴水/ETF官方明细）403·按节流规则不重试·继承前一交易日值，仅作参考不作当日判定依据"
+    print("NOTE: 外部三站全失败·ext_benchmarks 继承 %s 值并标注" % PREV)
 
 data["ext_benchmarks"] = ext
 
@@ -127,12 +134,19 @@ cm = C.get("margin", {})
 mem_path = os.path.join(OUT, "margin_em.json")
 if os.path.exists(mem_path):
     me = json.load(open(mem_path, encoding="utf-8"))
-    if me:
+    # 源停更保护（2026-12-29）：margin_em 最新日期远早于目标T-1时不得覆盖 assemble 已写入的披露值
+    import datetime as _dt
+    _md = (me[0].get("date") or "")[:10] if me else ""
+    _want = (DATE[:4] + "-" + DATE[4:6] + "-" + DATE[6:])
+    _gap_ok = bool(_md) and abs((_dt.date.fromisoformat(_want) - _dt.date.fromisoformat(_md)).days) <= 7
+    if me and _gap_ok and me[0].get("rzye") is not None:
         mg["latest_date"] = me[0]["date"]
         mg["rzye"] = me[0]["rzye"]
         mg["today_note"] = ("融资余额%.1f亿（T+1·%s值·含北交所）·当日净额%+.1f亿·两融余额%.1f亿·d20 %.2f%%"
-                            % (me[0]["rzye"], me[0]["date"], me[0]["rzjme"], me[0]["rzrqye"], cm.get("d20", 0)))
+                            % (me[0]["rzye"], me[0]["date"], me[0]["rzjme"], me[0]["rzrqye"], cm.get("d20") or 0))
         mg.setdefault("note", mg["today_note"])
+    else:
+        print("NOTE: margin_em 停更（最新%s）·跳过两融覆盖·保留 assemble 披露值" % _md)
 
 # 市场
 mk = data.setdefault("market", {})

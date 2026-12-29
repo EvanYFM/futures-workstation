@@ -1,7 +1,10 @@
 import json, os, glob, shutil, sys, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO = r"C:/Users/29266/WorkBuddy/已有网站优化/futures-workstation-deploy2"
+# 发布仓自适应（2026-12-29）：优先环境变量，其次本机 fw-integration，最后接手方 Windows 路径
+REPO = os.environ.get("ASHARE_DEPLOY_REPO") or (
+    "/home/z/my-project/fw-integration" if os.path.isdir("/home/z/my-project/fw-integration/a-share/data/snapshots")
+    else r"C:/Users/29266/WorkBuddy/已有网站优化/futures-workstation-deploy2")
 DATE = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().strftime("%Y%m%d")
 
 src = os.path.join(ROOT, "data/daily", DATE, "dashboard_data.json")
