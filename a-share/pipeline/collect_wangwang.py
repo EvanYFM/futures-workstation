@@ -182,4 +182,5 @@ def main(date):
 
 
 if __name__ == "__main__":
+    import datetime as _dt
     main(sys.argv[1] if len(sys.argv) > 1 else _dt.date.today().strftime("%Y%m%d"))

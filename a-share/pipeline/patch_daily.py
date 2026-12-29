@@ -24,13 +24,13 @@ PREV = os.path.basename(prevs[-1])
 data = json.load(open(os.path.join(OUT, "dashboard_data.json"), encoding="utf-8"))
 C = json.load(open(os.path.join(OUT, "_calc.json"), encoding="utf-8"))
 REF = json.load(open(os.path.join(HERE, "data", "daily", PREV, "dashboard_data.json"), encoding="utf-8"))
-EB = json.load(open(os.path.join(OUT, "external_benchmarks.json"), encoding="utf-8"))
+EB = json.load(open(os.path.join(OUT, "external_benchmarks.json"), encoding="utf-8")) if os.path.exists(os.path.join(OUT, "external_benchmarks.json")) else {}
 
 DATE_DASH = f"{DATE[:4]}-{DATE[4:6]}-{DATE[6:]}"
 
 # ---------------- 1. ext_benchmarks ----------------
 P = EB.get("percentile_stats", {})
-EO = EB["sources"].get("etf_official", {})
+EO = (EB.get("sources") or {}).get("etf_official", {})
 items = EO.get("items", [])
 sz = [x for x in items if str(x.get("code", "")).startswith("159")]
 sh = [x for x in items if not str(x.get("code", "")).startswith("159")]

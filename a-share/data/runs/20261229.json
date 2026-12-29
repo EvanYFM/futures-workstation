@@ -1,0 +1,32 @@
+{
+ "date": "20261229",
+ "runId": "20261229-203900-790e",
+ "tz": "Asia/Shanghai",
+ "retrospective": false,
+ "startedAt": null,
+ "finishedAt": "2026-12-29T20:39:00+08:00",
+ "sla": {
+  "start": "19:00",
+  "target": "20:30",
+  "limit": "21:30",
+  "deliveredAt": "2026-12-29T20:39:00+08:00",
+  "met": false
+ },
+ "stages": [
+  {
+   "name": "publish",
+   "status": "ok",
+   "endedAt": "2026-12-29T20:39:00+08:00",
+   "secondsSincePrev": null,
+   "note": ""
+  }
+ ],
+ "sources": [],
+ "degraded": [],
+ "publish": {
+  "commit": "ba4076f",
+  "pushedAt": "2026-12-29T20:39:00+08:00",
+  "liveUrl": "https://evanyfm.github.io/futures-workstation/a-share/data/snapshots/20261229.json",
+  "liveVerifiedAt": "2026-12-29T20:39:00+08:00"
+ }
+}
