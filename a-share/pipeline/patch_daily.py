@@ -134,19 +134,30 @@ cm = C.get("margin", {})
 mem_path = os.path.join(OUT, "margin_em.json")
 if os.path.exists(mem_path):
     me = json.load(open(mem_path, encoding="utf-8"))
-    # 源停更保护（2026-12-29）：margin_em 最新日期远早于目标T-1时不得覆盖 assemble 已写入的披露值
+    # 口径修正（2026-12-29）：两融固定 T+1 取前一交易日行（TA规则2026-10-19确认），不得用当日已披露行覆盖
     import datetime as _dt
-    _md = (me[0].get("date") or "")[:10] if me else ""
-    _want = (DATE[:4] + "-" + DATE[4:6] + "-" + DATE[6:])
-    _gap_ok = bool(_md) and abs((_dt.date.fromisoformat(_want) - _dt.date.fromisoformat(_md)).days) <= 7
-    if me and _gap_ok and me[0].get("rzye") is not None:
-        mg["latest_date"] = me[0]["date"]
-        mg["rzye"] = me[0]["rzye"]
+    _want_day = _dt.date.fromisoformat(DATE[:4] + "-" + DATE[4:6] + "-" + DATE[6:])
+    _cand = _want_day - _dt.timedelta(days=1)
+    _t1 = None
+    while _cand >= _want_day - _dt.timedelta(days=10):
+        _ds = _cand.isoformat()
+        _t1 = next((r for r in me if (r.get("date") or "")[:10] == _ds and r.get("rzye") is not None), None)
+        if _t1:
+            break
+        _cand -= _dt.timedelta(days=1)
+    _today_row = next((r for r in me if (r.get("date") or "")[:10] == _want_day.isoformat() and r.get("rzye") is not None), None)
+    if _t1:
+        mg["latest_date"] = _t1["date"]
+        mg["rzye"] = _t1["rzye"]
         mg["today_note"] = ("融资余额%.1f亿（T+1·%s值·含北交所）·当日净额%+.1f亿·两融余额%.1f亿·d20 %.2f%%"
-                            % (me[0]["rzye"], me[0]["date"], me[0]["rzjme"], me[0]["rzrqye"], cm.get("d20") or 0))
-        mg.setdefault("note", mg["today_note"])
+                            % (_t1["rzye"], _t1["date"], _t1["rzjme"], _t1["rzrqye"], cm.get("d20") or 0))
+        if _today_row:
+            mg["t0_disclosed"] = {"date": _today_row["date"], "rzye": _today_row["rzye"],
+                                  "rzjme": _today_row["rzjme"], "rzrq_total": _today_row.get("rzrqye")}
+            print("NOTE: 两融T+1取%s（%.1f亿）·当日%s已披露值单列t0_disclosed（净额%+.1f亿）"
+                  % (_t1["date"], _t1["rzjme"], _today_row["date"], _today_row["rzjme"]))
     else:
-        print("NOTE: margin_em 停更（最新%s）·跳过两融覆盖·保留 assemble 披露值" % _md)
+        print("NOTE: margin_em 无T-1行·保留 assemble 披露值")
 
 # 市场
 mk = data.setdefault("market", {})

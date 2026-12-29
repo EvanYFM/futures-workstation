@@ -125,16 +125,16 @@ dt = {"count": DT_N, "pool_em": DT_N, "names": None, "pool_names": None,
 
 # ---------- 7. 两融（margin_em.json 源停更于08-17→弃用·12-25值用数据宝披露） ----------
 MD = "2026-12-25"
-MARGIN = {"rzye": 21755.94, "rzrq_total": 22047.62, "delta": -89.58, "delta_total": -89.82,
-          "sse": 11650.63, "szse": 10325.48, "bse": 71.52, "streak_note": "融资余额连续4日减少"}
+MARGIN = {"rzye": 21645.2, "rzrq_total": 21938.4, "delta": -200.4, "delta_total": -89.82,
+          "sse": None, "szse": None, "bse": None, "streak_note": "融资余额连续4日减少"}
 margin_series = (REF.get("margin", {}).get("series") or [])[-4:] + [
-    {"date": "12/25", "sse": 11650.63, "szse": 10325.48, "total": 22047.62}]
+    {"date": "12/25", "sse": None, "szse": None, "total": 21938.4}]
 v0 = MARGIN["rzrq_total"]
 margin_d20 = None  # 20日序列含缺失日·不强行计算
 margin = {"latest_date": MD, "rzye": MARGIN["rzye"], "rzrq_total": MARGIN["rzrq_total"],
           "delta": MARGIN["delta"], "d20": margin_d20, "sse": MARGIN["sse"], "szse": MARGIN["szse"],
           "note": ("两融T+1取12-25（12-28为周一·当日两融次日披露）·margin_em源停更→改用数据宝披露值"
-                   "（两融余额22047.62亿·融资净额-89.58亿·连续第4日减少）")}
+                   "（两融余额21938.4亿·融资净额-200.4亿·连续第4日减少）")}
 
 # ---------- 8. ETF（etf_sina 盘中→弃用·披露值） ----------
 etf_top = [{"name": "创业板ETF易方达", "amt": 122.0, "pct": 0.23},
