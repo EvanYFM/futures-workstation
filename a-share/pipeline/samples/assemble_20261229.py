@@ -78,22 +78,52 @@ HEAT_TOP = [(r["name"], r["d5"]) for r in C["sw_heat"][:4]]
 HEAT_BOT = [(r["name"], r["d5"]) for r in C["sw_heat"][-3:]]
 
 # ---------- 归因追加行 ----------
-attribution = [dict(r) for r in REF["participants"]["attribution"]]
-attribution.append({
+# ---------- 归因表（2026-12-30月度化改造·TA确认: 制度期保持+每月1行当月滚动更新+日度存档不渲染） ----------
+# 当月(12月)月度累计统计——月度口径对趋势交易者有研判价值
+_dec_days = [x for x in REF["fund_flow"]["days"] if x["date"].startswith("12/")]
+C["dec_main_em_sum"] = round(sum(x["main"] for x in _dec_days), 1)
+C["dec_main_stcn_sum"] = round(sum(x["main_stcn"] for x in _dec_days if x.get("main_stcn") is not None), 1)
+_me = json.load(open(os.path.join(OUT, "margin_em.json"), encoding="utf-8"))
+C["dec_margin_sum"] = round(sum(r["rzjme"] for r in _me if r["date"] >= "2026-12-01"), 1)
+_dec_tp = [x[1] for x in REF["turnover_pct"]["hist"] if x[0].startswith("12/")] + [TP["today"]]
+C["dec_amt_min"], C["dec_amt_max"] = min(_dec_tp), max(_dec_tp)
+import pandas as _pd
+def _m_pct(code):
+    h = _pd.read_csv(os.path.join(OUT, f"hist_{code}.csv"))
+    h["close"] = _pd.to_numeric(h["close"], errors="coerce")
+    nov = h[h["date"] <= "2026-11-30"].iloc[-1]["close"]
+    return round((h.iloc[-1]["close"] / nov - 1) * 100, 2)
+C["dec_sh_pct"], C["dec_cyb_pct"], C["dec_kc50_pct"] = _m_pct("sh000001"), _m_pct("sz399006"), _m_pct("sh000688")
+# 结构: 宏观制度期5行 + 月度行(2026-11已定稿/2026-12进行中每日重写) —— 日度行移入 attribution_daily 存档
+_old_attr = [dict(r) for r in REF["participants"]["attribution"]]
+def _is_daily(p):
+    return len(p) == 10 and p[4] == "-" and p[7] == "-"  # YYYY-MM-DD
+attr_base = [r for r in _old_attr if not _is_daily(r["period"])]          # 制度期+已定稿月度行
+attr_daily = [r for r in _old_attr if _is_daily(r["period"])]             # 历史日度行→存档
+# 当日日度行也存档(保留完整日度明细供回查·不渲染)
+_today_daily = {
     "period": "2026-12-29",
     "title": f"微涨普涨·主力转正·网安主线爆发（四条件0/4·边际三改善·东财跌停{M['limit_down']}只披露口径）",
-    "who": (f"超大单进场（东财+{FT['main_em']}亿·五档超大+{FT['super']}主导/数据宝+{ST['main']}亿/腾讯+{C['main_net_tx']}亿三口径转正——12月以来首次）"
-            f"＋政策资金结构转向科创成长（ETF整体4626.26亿·股票型缩量-94.17亿·科创半导体华夏成交74.27亿居首·创业板易方达盘中+2.43亿份）"
-            f" vs 中单撤出-95.42亿·杠杆净偿还收窄至-45.1亿（连续第5日）"),
-    "evidence": (f"沪指+0.25%（{CUR_SH}·冲高回落最高3568.85）/深成+0.42%/创业板+0.23%/科创50+0.38%——普涨；"
-                 f"全A {TP['today']}亿放量{delta_amt}亿（+{delta_pct}%）·分位{TP['percentile']}%（连续第12日<10%但止跌回升）·红盘率{M['up_ratio']}%（{M['up']}/{M['down']}·较12-28的37.7%大幅回升）·"
-                 f"申万{C['up_ind_cnt']}行业收涨（计算机+2.45/通信+1.87/社服+1.35领涨）·电力设备-1.25%领跌·数据宝行业资金计算机+52.21亿双居首（通信+49.70第2·13进/18出）·"
-                 f"涨停{M['limit_up']} vs 跌停{M['limit_down']}（12-28为53/60——涨停增16只·跌停减30只）·"
-                 f"两融12-28 {MG['delta']}亿（连续第5日净偿还·幅度收窄78%）·北向1439.37亿（+7.61亿·占12.36%）·红利20日超额+{DIV20}%（8.07→6.32回落）"),
-    "move": (f"<b>演化链: 12-28地量分化·汪汪队扫货(0/4)→<b>12-29微涨普涨·主力转正·网安爆发(0/4·边际三改善)</b></b>·"
-             f"<b>结构定性: ①主力三口径同步转正（东财+82.74/数据宝+96.08/腾讯+78.9亿·12-08以来首次）且超大单+81.77亿主导（占主力98%）——「大资金进场」与12-08同构·按2日确认纪律待12-30验证 ②网安/信创主线爆发: 计算机+2.45%·资金+52.21亿双居首·THS网络安全概念+4.86%·资金+52.93亿·天融信4连板（10天6板）+奇安信/启明星辰/中新赛克等批量涨停——政策催化明确（大行2027网安支出+10~15%·银企直连遭AI攻击·人工智能法草案初审）·「AI安全」从题材候选升级为主线候选 ③电力设备-1.25%资金-20.75亿流出居首+有色-8.73/医药-8.00亿——新能源链与机构重仓方向遭兑现 ④跌停60→30只收敛一半·涨停53→69增加——空方动能持续衰减 ⑤量能0.8%仍地量（连续第12日<10%）·AI硬件闸门维持关闭——反弹为存量结构切换非增量驱动 ⑥汪汪队披露口径无强托底（股票型缩量-94.17亿）·结构转向科创成长（科创半导体/科创50成交居前）·上证报「3个月ETF入市超万亿·最近关注科创成长」互证</b>·"
-             f"<b>后续观察（跨年周余2个交易日·12-31为年末收官）: ①主力转正连续性（2日确认纪律·12-30若再正=「主力回」确认） ②电子+22.20亿第1日转正计数（若12-30再正=「连续2日」达成·配合量能>10%开闸→AI硬件回补评估重启） ③计算机资金连续性（若12-30再正=AI应用/网安试错评估条件达成） ④量能分位能否回>10%开闸 ⑤红利20日超额6.32%若破+5%→减配评估 ⑥12-30汪汪队全口径回溯补全（腾讯份额字段滞后·沪市S-29可取）</b>"),
-})
+    "who": f"超大单进场（东财+{FT['main_em']}亿·超大+{FT['super']}主导/数据宝+{ST['main']}亿/腾讯+{C['main_net_tx']}亿三口径转正——12月以来首次）·政策资金结构转向科创成长 vs 中单-95.42亿撤出·杠杆净偿还收窄",
+    "evidence": f"沪指+0.25%·量能{TP['today']}亿分位{TP['percentile']}%·红盘率{M['up_ratio']}%·计算机+52.21亿双居首·涨停{M['limit_up']}/跌停{M['limit_down']}·北向1439.37亿",
+    "move": "主力三口径转正(2日确认纪律第1日)·网安板块级爆发(天融信4连板·政策三连击)·电子+22.20亿转正第1日·汪汪队结构转向科创成长",
+}
+attr_daily.append(_today_daily)
+# 当月(12月)月度行——每日重写: 月度累计统计对趋势交易者有研判价值
+attribution = attr_base + [{
+    "period": "2026-12（进行中·更新至12-29）",
+    "title": "12月主线：科技重挫→防御抱团→地量磨底·月末主力转正（月线待收官）",
+    "who": (f"<b>超大单月累计净流出{C['dec_main_em_sum']}亿（东财口径21日）/数据宝口径{C['dec_main_stcn_sum']}亿（13日覆盖）——月度级别撤退·但12-29单日转正+82.74亿</b>·"
+            f"<b>杠杆温和去化: 两融月净额{C['dec_margin_sum']}亿·融资余额21870.3→21600.1亿</b>·"
+            f"<b>政策资金月末连续承接: 12-25周800亿+12-28披露净申购238.80亿·结构从沪深300转向科创成长</b>·"
+            f"<b>防御主导: 食品饮料月+4.58%/银行+2.62%领涨=红利与消费抱团</b>"),
+    "evidence": (f"<b>指数月度: 上证{C['dec_sh_pct']}%·创业板{C['dec_cyb_pct']}%·科创50{C['dec_kc50_pct']}%——成长月线重挫·权重相对抗跌</b>·"
+                 f"<b>行业月度: 食品饮料+4.58%/交通运输+2.86%/银行+2.62%领涨 vs 通信-17.06%/电子-15.60%/综合-9.81%垫底——科技月度双杀·高低切换完成</b>·"
+                 f"<b>量能: 月内区间{C['dec_amt_min']}~{C['dec_amt_max']}亿·下半月连续地量（分位0.4%~2.5%为主·12-29为0.8%）</b>·"
+                 f"<b>四条件: 月内0/4~2/4震荡·12-21以来持续0/4·月末三个「第1日」计数（主力/电子/计算机转正）</b>"),
+    "move": (f"<b>月内剧本: 12-01~02普涨修复→12-04放量下跌防御抱团→12-07~25地量锯齿（四条件持续0/4·AI硬件三段撤退执行完毕）→12-28地量汪汪队扫货→12-29主力转正·网安爆发</b>·"
+             f"<b>趋势判断（对中长期趋势交易者）: ①月线级别「成长退潮·防御接管」确认——通信/电子月跌15%+与食品饮料/银行月涨=年内最剧烈的高低切换 ②主力月净流出3182亿但月末单日转正·杠杆去化收窄——出清尾声候选·待2027-01验证「主力回+杠杆稳」组合 ③月末网安主线板块级爆发（政策催化明确）为跨年主线候选 ④12-31收官定稿后月度行冻结·1月开新行</b>"),
+}]
 
 # ---------- 昨日复核（12-28五卡预设 → 12-29收盘验证） ----------
 yesterday_review = {
@@ -226,6 +256,9 @@ data["margin"] = {
     "series": C["margin_series"], "today_total": MG["rzye"], "delta": MG["delta"],
     "rzye": MG["rzye"], "sse": MG["sse"], "szse": MG["szse"], "latest_date": MG["latest_date"],
     "rzrq_total": MG["rzrq_total"], "d20": MG["d20"], "streak": MG["streak"],
+    # t0_disclosed: 当日已披露两融值单列(T+1规则主口径取前一日·当日值次日跑批时由patch_daily回填)
+    "t0_disclosed": {"date": None, "rzye": None, "rzjme": None, "rzrq_total": None,
+                     "note": "当日两融值按T+1规则次日披露·次日跑批时自动回填"},
     "note": (f"两融T+1口径（12-28值·T-1）: 融资余额{MG['rzye']}亿（东财margin_em源恢复更新·12-25/12-28两行与数据宝披露值互证一致）·净额<b>{MG['delta']}亿——连续第5日净偿还但幅度大幅收窄（12-25 -200.4→12-28 -45.1·收窄78%），四条件④✗但接近尾声候选</b>·"
              f"两融余额{MG['rzrq_total']}亿·<b>与主力转正组合: 「主力回+杠杆撤收尾」结构——若12-30两融转正+主力再正=「共振修复」组合（对照12-01反向结构）</b>"),
 }
@@ -314,8 +347,9 @@ data["yesterday_review"] = yesterday_review
 data["participants"] = {
     "as_of": "2026-12-29", "cards": [], "chart": chart, "external": external,
     "attribution": attribution,
-    "attribution_note": ("结构: 宏观制度期 + 月度汇总 + 日度rolling（末行更新至2026-12-29·日更恢复第2期）·"
-                         "<b>月末压缩: 12月未收官（12-31为最后交易日）·月度压缩待12-31收盘后执行</b>"),
+    "attribution_daily": attr_daily,
+    "attribution_note": ("结构（2026-12-30月度化改造·TA确认）: 宏观制度期 + 月度行（每月1行·当月行每日滚动更新·月末收官冻结）·"
+                         "<b>日度明细已存档于 attribution_daily 字段（数据可追溯·不渲染）——对中长期趋势交易者只保留趋势级判断</b>"),
     "conclusion": "",
 }
 data["calls"] = {"cards": [], "sig": {}, "participant_impact": {}}
