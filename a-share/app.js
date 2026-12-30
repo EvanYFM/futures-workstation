@@ -272,13 +272,34 @@ function renderParticipants(P) {
 
   /* 2026-12-30归因表月度化改造(用户要求·对中长期趋势交易者优化):
      结构=宏观制度期 + 月度行(每月1行·当月行每日滚动更新)·日度明细存档于 attribution_daily(不渲染)
-     行数27→7·12-08的折叠逻辑退役(全部直接展开) */
+     行数27→7·当月行完整展示·历史行字段缩略100字+展开(历史制度期行文字长·缩略保持表格可读) */
   const cur = a => a.period && (a.period.includes('进行中') || a.period.includes('更新至'));
+  const foldCell = (html, isCur) => {
+    if (isCur) return `<td>${html}</td>`;
+    const plain = String(html).replace(/<[^>]+>/g, '');
+    if (plain.length <= 100) return `<td>${html}</td>`;
+    return `<td class="fold-td"><span class="fk-short">${plain.slice(0, 100)}…</span><span class="fk-full" style="display:none">${html}</span><button class="fk-btn" data-open="0">展开全文 ▾</button></td>`;
+  };
   $('attr-table').innerHTML = '<colgroup><col style="width:11%"><col style="width:21%"><col style="width:23%"><col style="width:23%"><col style="width:22%"></colgroup>' +
     '<thead><tr><th>时期</th><th>阶段</th><th>主导参与者</th><th>证据</th><th>市场表现</th></tr></thead><tbody>' +
-    P.attribution.map(a => `<tr class="${cur(a) ? 'attr-cur' : ''}"><td>${a.period}</td><td>${a.title}</td><td class="aw">${a.who}</td><td>${a.evidence}</td><td>${a.move}</td></tr>`).join('') + '</tbody>';
+    P.attribution.map(a => {
+      const isCur = cur(a);
+      return `<tr class="${isCur ? 'attr-cur' : ''}"><td>${a.period}</td><td>${a.title}</td>${foldCell(a.who, isCur)}${foldCell(a.evidence, isCur)}${foldCell(a.move, isCur)}</tr>`;
+    }).join('') + '</tbody>';
   $('p-concl-b').innerHTML = fmtPara(P.conclusion); // 2026-10-29修复: conclusion含<b>标签, textContent会显示为字面文本·2026-12-08套分行
 }
+
+/* 归因表展开/收起事件委托(历史行缩略·2026-12-30恢复) */
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.fk-btn');
+  if (!btn) return;
+  const td = btn.closest('.fold-td');
+  const open = btn.dataset.open === '1';
+  td.querySelector('.fk-short').style.display = open ? '' : 'none';
+  td.querySelector('.fk-full').style.display = open ? 'none' : '';
+  btn.dataset.open = open ? '0' : '1';
+  btn.textContent = open ? '展开全文 ▾' : '收起 ▴';
+});
 
 /* 信号箱 */
 $('sig-title').textContent = `🔍 风格信号：${DATA.style_regime.regime}`;
