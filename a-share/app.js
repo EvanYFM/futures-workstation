@@ -274,7 +274,8 @@ function renderParticipants(P) {
      结构=宏观制度期 + 月度行(每月1行·当月行每日滚动更新)·日度明细存档于 attribution_daily(不渲染)
      行数27→7·12-08的折叠逻辑退役(全部直接展开) */
   const cur = a => a.period && (a.period.includes('进行中') || a.period.includes('更新至'));
-  $('attr-table').innerHTML = '<thead><tr><th>时期</th><th>阶段</th><th>主导参与者</th><th>证据</th><th>市场表现</th></tr></thead><tbody>' +
+  $('attr-table').innerHTML = '<colgroup><col style="width:11%"><col style="width:21%"><col style="width:23%"><col style="width:23%"><col style="width:22%"></colgroup>' +
+    '<thead><tr><th>时期</th><th>阶段</th><th>主导参与者</th><th>证据</th><th>市场表现</th></tr></thead><tbody>' +
     P.attribution.map(a => `<tr class="${cur(a) ? 'attr-cur' : ''}"><td>${a.period}</td><td>${a.title}</td><td class="aw">${a.who}</td><td>${a.evidence}</td><td>${a.move}</td></tr>`).join('') + '</tbody>';
   $('p-concl-b').innerHTML = fmtPara(P.conclusion); // 2026-10-29修复: conclusion含<b>标签, textContent会显示为字面文本·2026-12-08套分行
 }
