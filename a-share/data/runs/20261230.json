@@ -1,0 +1,39 @@
+{
+ "date": "20261230",
+ "runId": "20261230-192932-2f3b",
+ "tz": "Asia/Shanghai",
+ "retrospective": false,
+ "startedAt": null,
+ "finishedAt": "2026-12-30T19:29:32+08:00",
+ "sla": {
+  "start": "19:00",
+  "target": "20:30",
+  "limit": "21:30",
+  "deliveredAt": "2026-12-30T19:29:32+08:00",
+  "met": true
+ },
+ "stages": [
+  {
+   "name": "publish",
+   "status": "ok",
+   "endedAt": "2026-12-30T19:29:32+08:00",
+   "secondsSincePrev": null,
+   "note": ""
+  }
+ ],
+ "sources": [],
+ "degraded": [
+  "fund_flow: 东财push2异常退出(exit=1)+dpzjlx网页版days=0·历史第三次全链降级→数据宝31行业表(-132.76亿主口径)+腾讯机器(-165.2亿)+stcn另文(-157.83亿)三口径并列·五档结构null诚实占位",
+  "external_benchmarks: 三站(breadth/futures_basis/etf_official)全403·节流不重试·继承20261229值并标注",
+  "wangwang: 自建差分恢复+8.5亿但疑为12-29口径(top1/top2与财联社12-29披露13.64/8.12吻合·12-29快照全0佐证腾讯份额滞后)·12-30当日值明日回溯",
+  "margin: T+1取12-29值(融资余额21591.3亿·净额-8.7亿·连续第6日净偿还收窄81%)",
+  "render: 两融柱图仅前段柱体+图例拥挤=历史遗留模板限制(margin_sse仅5行·sse/szse自12月起null·12-29线上同款)·非当日引入·待统一修复"
+ ],
+ "publish": {
+  "commit": "e11dc41",
+  "pushedAt": "2026-12-30T19:29:32+08:00",
+  "liveUrl": "https://evanyfm.github.io/futures-workstation/a-share/",
+  "liveVerifiedAt": "2026-12-30T19:29:32+08:00"
+ },
+ "note": "指数涨个股跌·弃成长就红利·央企稳市(国资委五项)+两新政策双催化·主力摆动期第4现·四条件0/4·跌停30→63恶化·计算机资金连续2日正但质量弱(52.21→1.34亿)"
+}
