@@ -4,8 +4,8 @@
     "full": {
       "span": {
         "from": "20260625",
-        "to": "20261229",
-        "snapshots": 128
+        "to": "20261230",
+        "snapshots": 129
       },
       "meta": {
         "horizon": 5,
@@ -19,35 +19,35 @@
       },
       "groups": {
         "CTA 强多": {
-          "n": 925,
-          "meanPct": 0.129,
-          "signalReturnPct": 0.129,
-          "directionHit": 50.9,
-          "excessPct": 0.269
+          "n": 934,
+          "meanPct": 0.065,
+          "signalReturnPct": 0.065,
+          "directionHit": 50.6,
+          "excessPct": 0.226
         },
         "CTA 强空": {
-          "n": 1135,
-          "meanPct": -0.349,
-          "signalReturnPct": 0.349,
-          "directionHit": 54.6,
-          "excessPct": -0.209
+          "n": 1142,
+          "meanPct": -0.367,
+          "signalReturnPct": 0.367,
+          "directionHit": 54.9,
+          "excessPct": -0.206
         },
         "三方共振": {
-          "n": 1157,
-          "meanPct": 0.13,
-          "signalReturnPct": 0.13,
-          "directionHit": 51.8,
-          "excessPct": 0.27
+          "n": 1173,
+          "meanPct": 0.102,
+          "signalReturnPct": 0.102,
+          "directionHit": 51.4,
+          "excessPct": 0.263
         },
         "家人反向共振": {
-          "n": 3906,
-          "meanPct": -0.146,
-          "signalReturnPct": -0.146,
-          "directionHit": 47.6,
-          "excessPct": -0.006
+          "n": 3938,
+          "meanPct": -0.158,
+          "signalReturnPct": -0.158,
+          "directionHit": 47.4,
+          "excessPct": 0.003
         }
       },
-      "baselineMeanPct": -0.14
+      "baselineMeanPct": -0.161
     },
     "recent": {
       "span": {
